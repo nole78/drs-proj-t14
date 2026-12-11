@@ -1,0 +1,62 @@
+# Kako doprinositi projektu
+
+## Tim
+
+| Član | GitHub | Zaduženja |
+|---|---|---|
+| David Novaković | [@nole78](https://github.com/nole78) | Struktura projekta, Docker (PostgreSQL, Redis), model baze i ORM |
+| Ignjat Radojičić | [@IgnjatRadojicic](https://github.com/IgnjatRadojicic) | |
+| Marton Viktor Melar | [@Martonelly](https://github.com/Martonelly) | |
+| Anja Srećković | [@anja-sreckovic](https://github.com/anja-sreckovic) | |
+
+## Tok rada
+
+1. **Issue.** Svaki zadatak ima svoj issue. Pre početka rada dodeli issue sebi, da dvoje ne radi isto.
+2. **Grana.** Napravi novu granu iz ažurnog `main`-a:
+   ```bash
+   git switch main
+   git pull
+   git switch -c feature/<broj-issue-a>-<kratak-opis>
+   ```
+   Prefiksi: `feature/` (nova funkcionalnost), `fix/` (ispravka), `docs/` (dokumentacija), `chore/` (konfiguracija, Docker, zavisnosti).
+   Primer: `feature/12-jwt-login`.
+3. **Commit-ovi.** Mali i smisleni, sa porukom u imperativu koja kaže *šta* commit radi:
+   `Add User and Location models`, `Fix login lockout TTL`.
+4. **Pull request.** Kad je zadatak gotov, otvori PR ka `main`-u. U opisu napiši šta je urađeno i dodaj `Closes #<broj>` da se issue sam zatvori pri merge-u.
+5. **Review.** Bar jedan drugi član tima mora da odobri PR pre merge-a. Direktan push na `main` nije dozvoljen.
+6. **Merge.** Merge radi autor PR-a posle odobrenja. Granu posle toga obriši.
+
+Pre otvaranja PR-a:
+- povuci najnoviji `main` i reši konflikte kod sebe;
+- proveri da se aplikacija pokreće i da testovi prolaze (`pytest` u `backend/`).
+
+## Konfiguracija i tajne
+
+- Sve vrednosti zavisne od okruženja (lozinke, JWT secret, URL-ovi, API ključevi) idu u `.env`, nikad u kod.
+- `.env` se **ne commit-uje**. Kad dodaš novu promenljivu, dodaj je i u `.env.example` sa primer vrednošću.
+
+## Baza podataka
+
+- Šemu definišu **SQLAlchemy modeli** u backend-u. SQL se ne piše ručno.
+- Svaka izmena modela ide uz migraciju (Flask-Migrate / Alembic):
+  ```bash
+  flask db migrate -m "Kratak opis izmene"
+  flask db upgrade
+  ```
+- Generisanu migraciju pregledaj pre commit-a i commit-uj je zajedno sa izmenom modela.
+- Ne menjaj migracije koje su već na `main`-u. Za ispravku napravi novu migraciju.
+
+## Python
+
+- Obavezno virtuelno okruženje:
+  ```bash
+  cd backend
+  python -m venv venv
+  source venv/bin/activate      # Windows: venv\Scripts\activate
+  pip install -r requirements.txt
+  ```
+- Kad dodaš novu zavisnost, dodaj je u `backend/requirements.txt`.
+
+## AI alati
+
+AI asistenti u ovom repozitorijumu smeju da pišu samo backend testove. Pravila su u [AGENTS.md](AGENTS.md).
