@@ -1,0 +1,10 @@
+Use to document and justify decisions with date when decision is made.
+
+## 2026-12-13 — uv za Python zavisnosti
+Koristimo `uv` umesto `venv` + `pip` + `requirements.txt`. `uv.lock` daje iste verzije paketa svim članovima tima i Docker slici.
+
+## 2026-12-13 — Next.js za klijent
+Klijent je Next.js (React) umesto ranije planiranog React + Vite.
+
+## 2026-12-13 — Zasebni `.env` fajlovi
+Backend i frontend imaju svaki svoj `.env`, jer se pokreću odvojeno i svaki ima svoj Dockerfile.

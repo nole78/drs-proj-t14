@@ -4,17 +4,18 @@ Ovo uputstvo važi za sve AI asistente/agente (Claude Code, Codex, Copilot, Curs
 
 ## Šta agent sme da radi
 
-Agent sme **isključivo da piše testove za backend**.
-
-- Testovi se pišu **samo** u `backend/tests/`.
-- Agent sme da **čita** ceo repozitorijum (kod u `backend/src/`, specifikaciju u `docs/`) da bi razumeo šta testira.
+- **Testovi za backend** — samo u `backend/tests/`.
+- **Dokumentacija** — `README.md`, `CONTRIBUTING.md` i fajlovi u `docs/` (osim specifikacije u `docs/specification/`).
+- **GitHub** — pisanje issue-a, PR-ova (naslov i opis), komentara i review-a, na zahtev člana tima.
+- **Čitanje** celog repozitorijuma (kod, specifikaciju) da bi razumeo šta testira ili dokumentuje.
 - Frontend testovi se **ne pišu**.
 
 ## Šta agent NE sme da radi
 
-- Ne sme da menja, dodaje ili briše bilo šta van `backend/tests/` (kod aplikacije, frontend, Docker fajlove, SQL skripte, dokumentaciju, konfiguraciju, ovaj fajl).
+- Ne sme da menja, dodaje ili briše ništa osim gore navedenog (kod aplikacije, frontend, Docker fajlove, SQL skripte, konfiguraciju, specifikaciju).
+- Ovaj fajl menja samo kada član tima to izričito zatraži.
 - Ako test otkrije bag u kodu, agent ga **ne popravlja** — prijavi ga korisniku (koji test pada, zašto i gde je verovatno uzrok).
-- Ako je za testiranje potrebna izmena van `backend/tests/` (nova zavisnost, refaktor radi testabilnosti), agent to **predloži** korisniku, ne radi sam.
+- Ako je potrebna izmena van dozvoljenog (nova zavisnost, refaktor radi testabilnosti), agent to **predloži** korisniku, ne radi sam.
 
 ## Kako se pišu testovi
 
@@ -26,8 +27,8 @@ Agent sme **isključivo da piše testove za backend**.
 - Testovi ne smeju da koriste produkcionu/razvojnu bazu; koristiti zasebnu test bazu ili mock.
 - Svaki test treba da bude nezavisan od redosleda izvršavanja.
 
-Pokretanje (iz `backend/`, u aktivnom venv-u):
+Pokretanje (iz `backend/`):
 
 ```bash
-pytest
+uv run pytest
 ```

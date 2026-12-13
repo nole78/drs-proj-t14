@@ -28,11 +28,11 @@
 
 Pre otvaranja PR-a:
 - povuci najnoviji `main` i reši konflikte kod sebe;
-- proveri da se aplikacija pokreće i da testovi prolaze (`pytest` u `backend/`).
+- proveri da se aplikacija pokreće i da testovi prolaze (`uv run pytest` u `backend/`).
 
 ## Konfiguracija i tajne
 
-- Sve vrednosti zavisne od okruženja (lozinke, JWT secret, URL-ovi, API ključevi) idu u `.env`, nikad u kod.
+- Sve vrednosti zavisne od okruženja (lozinke, JWT secret, URL-ovi, API ključevi) idu u `.env`, nikad u kod. Backend i frontend imaju zasebne `.env` fajlove (`backend/.env`, `frontend/.env`).
 - `.env` se **ne commit-uje**. Kad dodaš novu promenljivu, dodaj je i u `.env.example` sa primer vrednošću.
 
 ## Baza podataka
@@ -40,23 +40,26 @@ Pre otvaranja PR-a:
 - Šemu definišu **SQLAlchemy modeli** u backend-u. SQL se ne piše ručno.
 - Svaka izmena modela ide uz migraciju (Flask-Migrate / Alembic):
   ```bash
-  flask db migrate -m "Kratak opis izmene"
-  flask db upgrade
+  uv run flask --app src/app.py db migrate -m "Kratak opis izmene"
+  uv run flask --app src/app.py db upgrade
   ```
 - Generisanu migraciju pregledaj pre commit-a i commit-uj je zajedno sa izmenom modela.
 - Ne menjaj migracije koje su već na `main`-u. Za ispravku napravi novu migraciju.
 
 ## Python
 
-- Obavezno virtuelno okruženje:
+- Koristi se [uv](https://docs.astral.sh/uv/); virtuelno okruženje (`backend/.venv`) pravi sam:
   ```bash
   cd backend
-  python -m venv venv
-  source venv/bin/activate      # Windows: venv\Scripts\activate
-  pip install -r requirements.txt
+  uv sync
   ```
-- Kad dodaš novu zavisnost, dodaj je u `backend/requirements.txt`.
+- Nove zavisnosti se dodaju komandom, ne ručno i ne preko `pip`:
+  ```bash
+  uv add <paket>          # zavisnost aplikacije
+  uv add --dev <paket>    # razvojna zavisnost (npr. pytest)
+  ```
+- `pyproject.toml` i `uv.lock` se commit-uju zajedno. `uv.lock` se ne menja ručno; konflikt u njemu rešava se tako što se uzme verzija sa `main`-a i ponovo pokrene `uv lock`.
 
 ## AI alati
 
-AI asistenti u ovom repozitorijumu smeju da pišu samo backend testove. Pravila su u [AGENTS.md](AGENTS.md).
+AI asistenti u ovom repozitorijumu smeju da pišu backend testove, dokumentaciju, issue-e i PR-ove, ali ne i kod aplikacije. Pravila su u [AGENTS.md](AGENTS.md).
