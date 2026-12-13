@@ -52,7 +52,6 @@ dependencies = [
     { name = "flask-migrate" },
     { name = "flask-sqlalchemy" },
     { name = "psycopg", extra = ["binary"] },
-    { name = "pytest" },
     { name = "python-dotenv" },
 ]
 
@@ -67,7 +66,6 @@ requires-dist = [
     { name = "flask-migrate", specifier = ">=4.1.0" },
     { name = "flask-sqlalchemy", specifier = ">=3.1.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
-    { name = "pytest", specifier = ">=9.2.0" },
     { name = "python-dotenv" },
 ]
 
