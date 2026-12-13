@@ -1,0 +1,20 @@
+[project]
+name = "fishing_locations_platform"
+version = "0.1.0"
+requires-python = ">= 3.11"
+dependencies = [
+    "flask",
+    "flask-migrate>=4.1.0",
+    "flask-sqlalchemy>=3.1.1",
+    "psycopg[binary]>=3.3.10",
+    "pytest>=9.2.0",
+    "python-dotenv",
+]
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
