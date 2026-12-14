@@ -39,6 +39,7 @@ Klijent komunicira **samo** sa Engine-om. Svaka komponenta radi u zasebnom Docke
 drs-proj-t14/
 ├── backend/              # Flask Engine
 │   ├── src/              # izvorni kod
+│   ├── migrations/       # migracije baze (Flask-Migrate)
 │   ├── tests/            # testovi (pytest)
 │   ├── pyproject.toml    # Python zavisnosti
 │   ├── uv.lock           # zaključane verzije zavisnosti
@@ -70,7 +71,9 @@ drs-proj-t14/
 - [Node.js](https://nodejs.org/) 20.19+ ili 22.12+ (sa `npm`)
 - Docker sa Docker Compose (za PostgreSQL i Redis)
 
-### PostgreSQL i Redis
+Redosled pri prvom pokretanju: baza → backend (zavisnosti, migracije, seed) → frontend.
+
+### 1. PostgreSQL i Redis
 
 Iz korena projekta:
 
@@ -84,12 +87,49 @@ Korisnik, lozinka, ime baze i port iz ovog `.env` fajla moraju da se poklapaju s
 
 PostgreSQL uzima korisnika, lozinku i ime baze samo pri prvom pokretanju. Ako ih kasnije promeniš, potrebno je `docker compose down -v`, što **briše sve podatke** u bazi i Redis-u.
 
-### Backend
+Zaustavljanje (podaci ostaju): `docker compose down`.
+
+### 2. Backend
+
+Sve komande se pokreću iz `backend/`.
+
+#### Instalacija zavisnosti
 
 ```bash
 cd backend
 uv sync                      # pravi .venv i instalira zavisnosti iz uv.lock
 cp .env.example .env         # pa popuni vrednosti
+```
+
+`uv sync` pokreni ponovo kad god se posle `git pull` promeni `uv.lock`.
+
+#### Tabele u bazi
+
+```bash
+uv run flask --app src/app.py db upgrade
+```
+
+Pokreni pri prvom pokretanju i posle svake nove migracije. Kako se prave migracije: [CONTRIBUTING.md](CONTRIBUTING.md#baza-podataka).
+
+#### Seed (test korisnici)
+
+```bash
+uv run flask --app src/development/seed.py seed
+```
+
+Dodaje po jednog korisnika za svaku ulogu (samo za razvoj):
+
+| Email | Lozinka | Uloga |
+|---|---|---|
+| `admin@example.com` | `admin1234` | administrator |
+| `fisherman@example.com` | `fisherman1234` | ribolovac |
+| `author@example.com` | `author1234` | autor |
+
+Seed se pokreće samo nad praznom tabelom; drugi put puca jer email mora biti jedinstven. Za čistu bazu: `docker compose down -v` i `docker compose up -d` u korenu (**briše sve podatke**), pa ponovo `db upgrade` i seed.
+
+#### Pokretanje
+
+```bash
 uv run python src/app.py     # http://localhost:5000
 ```
 
@@ -124,14 +164,18 @@ VS Code koristi pogrešan Python, a paketi su instalirani u `backend/.venv`.
    - Linux / macOS: `backend/.venv/bin/python`
 4. Otvori novi terminal. Ako greška ostane, `Ctrl+Shift+P` → **Developer: Reload Window**.
 
-### Frontend
+### 3. Frontend
+
+U drugom terminalu, dok backend radi:
 
 ```bash
 cd frontend
-npm install
+npm install                  # instalacija zavisnosti
 cp .env.example .env         # pa popuni vrednosti
 npm run dev                  # http://localhost:3000
 ```
+
+Početna stranica trenutno prikazuje privremeni test veze sa backend-om i korisnike iz baze (vidi [docs/decisions.md](docs/decisions.md)).
 
 ## Pravila za rad
 
