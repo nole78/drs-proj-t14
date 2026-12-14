@@ -46,9 +46,11 @@ drs-proj-t14/
 │   └── Dockerfile        # (dolazi) slika za Engine
 ├── frontend/             # Next.js klijent
 │   ├── app/              # stranice (App Router)
+│   ├── .env.example      # primer environment promenljivih
 │   └── Dockerfile        # (dolazi) slika za Client
 ├── docs/                 # dokumentacija i specifikacija
-├── docker-compose.yml    # (dolazi) PostgreSQL + Redis (kasnije i backend/frontend)
+├── docker-compose.yml    # PostgreSQL + Redis (kasnije i backend/frontend)
+├── .env.example          # primer promenljivih za Docker Compose
 ├── AGENTS.md             # pravila za AI agente (CLAUDE.md upućuje na njega)
 ├── CONTRIBUTING.md       # tim i tok rada
 └── README.md
@@ -67,6 +69,20 @@ drs-proj-t14/
   ```
 - [Node.js](https://nodejs.org/) 20.9 ili noviji (sa `npm`)
 - Docker sa Docker Compose (za PostgreSQL i Redis)
+
+### PostgreSQL i Redis
+
+Iz korena projekta:
+
+```bash
+cp .env.example .env         # pa popuni vrednosti
+docker compose up -d
+docker compose ps            # oba servisa treba da budu "healthy"
+```
+
+Korisnik, lozinka, ime baze i port iz ovog `.env` fajla moraju da se poklapaju sa `DATABASE_URL` u `backend/.env`, a port Redis-a sa `REDIS_URL`.
+
+PostgreSQL uzima korisnika, lozinku i ime baze samo pri prvom pokretanju. Ako ih kasnije promeniš, potrebno je `docker compose down -v`, što **briše sve podatke** u bazi i Redis-u.
 
 ### Backend
 
@@ -88,20 +104,13 @@ uv run pytest
 ```bash
 cd frontend
 npm install
+cp .env.example .env         # pa popuni vrednosti
 npm run dev                  # http://localhost:3000
-```
-
-### PostgreSQL i Redis
-
-> `docker-compose.yml` još nije popunjen. Kada bude, pokretanje iz korena projekta:
-
-```bash
-docker compose up -d
 ```
 
 ## Pravila za rad
 
-- Konfiguracija (ključevi, URL-ovi, JWT secret, lozinke) ide **isključivo** u `.env`, nikad u kod. Backend i frontend imaju zasebne `.env` fajlove. `.env` se ne commit-uje.
+- Konfiguracija (ključevi, URL-ovi, JWT secret, lozinke) ide **isključivo** u `.env`, nikad u kod. Backend i frontend imaju zasebne `.env` fajlove, a `.env` u korenu koristi samo Docker Compose. `.env` se ne commit-uje.
 - Šemu baze definišu SQLAlchemy modeli, a izmene idu kroz migracije (Flask-Migrate).
 - Lozinke se čuvaju hešovane.
 - Validacija i na klijentu i na serveru.
