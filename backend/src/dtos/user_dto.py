@@ -21,7 +21,7 @@ class UserDTO:
                    user.name,
                    user.surname,
                    user.email,
-                   user.date_of_birth.date().isoformat(),
+                   user.date_of_birth.isoformat(),
                    user.gender.value,
                    user.state,
                    user.street,
