@@ -101,6 +101,8 @@ uv sync                      # pravi .venv i instalira zavisnosti iz uv.lock
 cp .env.example .env         # pa popuni vrednosti
 ```
 
+Sve promenljive iz `backend/.env.example` moraju da postoje u `backend/.env`, inače se backend ne pokreće. Posle `git pull` proveri da li je dodata neka nova. `HEALTHCHECK_INTERVAL_MS` je razmak između provera baze i Redis-a, u milisekundama.
+
 `uv sync` pokreni ponovo kad god se posle `git pull` promeni `uv.lock`.
 
 #### Tabele u bazi
@@ -114,7 +116,7 @@ Pokreni pri prvom pokretanju i posle svake nove migracije. Kako se prave migraci
 #### Seed (test korisnici)
 
 ```bash
-uv run flask --app src/development/seed.py seed
+uv run flask --app src/app.py seed
 ```
 
 Dodaje po jednog korisnika za svaku ulogu (samo za razvoj):
@@ -132,6 +134,12 @@ Seed se pokreće samo nad praznom tabelom; drugi put puca jer email mora biti je
 ```bash
 uv run python src/app.py     # http://localhost:5000
 ```
+
+#### Health check
+
+Dok backend radi, pozadinska nit na svakih `HEALTHCHECK_INTERVAL_MS` proverava bazu i Redis, ispisuje status u konzolu i čuva ga u memoriji. `GET /api/health/` vraća poslednji status: `200` ako oba servisa rade, a `503` ako neki ne radi ili provera još nije urađena.
+
+Nit se pokreće samo preko `uv run python src/app.py`, ne i preko `flask run`.
 
 Testovi:
 
@@ -175,7 +183,7 @@ cp .env.example .env         # pa popuni vrednosti
 npm run dev                  # http://localhost:3000
 ```
 
-Početna stranica trenutno prikazuje privremeni test veze sa backend-om i korisnike iz baze (vidi [docs/decisions.md](docs/decisions.md)).
+Početna stranica trenutno prikazuje privremeni test veze sa backend-om, status baze i Redis-a i korisnike iz baze (vidi [docs/decisions.md](docs/decisions.md)).
 
 ## Pravila za rad
 
