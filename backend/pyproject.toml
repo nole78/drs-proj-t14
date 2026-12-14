@@ -8,6 +8,7 @@ dependencies = [
     "flask-sqlalchemy>=3.1.1",
     "psycopg[binary]>=3.3.10",
     "python-dotenv",
+    "redis>=8.2.0"
 ]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
