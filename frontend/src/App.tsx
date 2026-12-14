@@ -11,6 +11,7 @@ function get(path: string) {
   })
 }
 
+// TEMPORARY: backend connectivity test, remove once real pages exist (see docs/decisions.md)
 function App() {
   const [message, setMessage] = useState('Učitavanje...')
   const [users, setUsers] = useState<User[]>()
