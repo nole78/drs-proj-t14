@@ -1,0 +1,2 @@
+# controllers/__init__.py
+from controllers.test import test_bp # than from other folders just: from controllers import test_bp
