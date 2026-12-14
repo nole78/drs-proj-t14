@@ -5,7 +5,7 @@ from app import app
 from datetime import datetime
 
 # For db to work seed needs to be a part of flask app
-# Apply seed through terminal: "uv run flask --app src/app.py seed"
+# Apply seed through terminal: "uv run flask --app src/development/seed.py seed"
 @app.cli.command("seed")
 def seed():
     # Creating one of each role of users
