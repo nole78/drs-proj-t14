@@ -62,4 +62,4 @@ Pre otvaranja PR-a:
 
 ## AI alati
 
-AI asistenti u ovom repozitorijumu smeju da pišu backend testove, dokumentaciju, issue-e i PR-ove, ali ne i kod aplikacije. Pravila su u [AGENTS.md](AGENTS.md).
+AI asistenti u ovom repozitorijumu pišu backend testove i dokumentaciju, a kod, issue-e i PR-ove samo kada to član tima izričito zatraži. Pravila su u [AGENTS.md](AGENTS.md).

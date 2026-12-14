@@ -11,7 +11,7 @@ Kompletna specifikacija: [docs/specification/projekat_specifikacija.pdf](docs/sp
 
 | Komponenta | Tehnologija | Uloga |
 |---|---|---|
-| **Client** | Next.js (React) | Korisnički interfejs; REST API + WebSocket ka Engine-u |
+| **Client** | React + Vite (TypeScript) | Korisnički interfejs; REST API + WebSocket ka Engine-u |
 | **Engine** | Python Flask | Obrada REST zahteva, real-time događaji, jedini pristupa bazi, Redis-u i vremenskom API-ju |
 | **Database** | PostgreSQL | Trajni podaci (pristup preko ORM-a — SQLAlchemy) |
 | **Redis** | Redis | Keš, blokade prijave, crna lista tokena |
@@ -44,8 +44,8 @@ drs-proj-t14/
 │   ├── uv.lock           # zaključane verzije zavisnosti
 │   ├── .env.example      # primer environment promenljivih
 │   └── Dockerfile        # (dolazi) slika za Engine
-├── frontend/             # Next.js klijent
-│   ├── app/              # stranice (App Router)
+├── frontend/             # React + Vite klijent
+│   ├── src/              # izvorni kod
 │   ├── .env.example      # primer environment promenljivih
 │   └── Dockerfile        # (dolazi) slika za Client
 ├── docs/                 # dokumentacija i specifikacija
@@ -67,7 +67,7 @@ drs-proj-t14/
   curl -LsSf https://astral.sh/uv/install.sh | sh                                    # Linux / macOS
   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" # Windows
   ```
-- [Node.js](https://nodejs.org/) 20.9 ili noviji (sa `npm`)
+- [Node.js](https://nodejs.org/) 20.19+ ili 22.12+ (sa `npm`)
 - Docker sa Docker Compose (za PostgreSQL i Redis)
 
 ### PostgreSQL i Redis
@@ -98,6 +98,31 @@ Testovi:
 ```bash
 uv run pytest
 ```
+
+#### Dodatne biblioteke
+
+Ove biblioteke još nisu dodate. Dodaj ih tek kada ti zatrebaju, iz `backend/`, sa `uv add <paket>`, i commit-uj `pyproject.toml` i `uv.lock`.
+
+| Paket | Za šta |
+|---|---|
+| `requests` | pozivi ka vremenskom API-ju (Open-Meteo) |
+| `reportlab` | generisanje PDF izveštaja |
+| `pillow` | provera i smanjivanje slika |
+| `flask-socketio` | WebSocket obaveštenja u realnom vremenu |
+| `gunicorn` | server za produkciju i Docker (ne radi na Windows-u) |
+
+`multiprocessing` se ne instalira, deo je Python-a.
+
+#### VS Code: `Import "flask" could not be resolved`
+
+VS Code koristi pogrešan Python, a paketi su instalirani u `backend/.venv`.
+
+1. Pokreni `uv sync` u `backend/`, ako već nisi.
+2. `Ctrl+Shift+P` → **Python: Select Interpreter** → **Enter interpreter path...**
+3. Izaberi Python iz `backend/.venv`:
+   - Windows: `backend\.venv\Scripts\python.exe`
+   - Linux / macOS: `backend/.venv/bin/python`
+4. Otvori novi terminal. Ako greška ostane, `Ctrl+Shift+P` → **Developer: Reload Window**.
 
 ### Frontend
 
