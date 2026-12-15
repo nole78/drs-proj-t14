@@ -1,0 +1,40 @@
+from flask import Flask
+from flask_cors import CORS
+from config import Config
+from controllers import test_bp, health_bp
+from development import seed
+from persistence import db
+from flask_migrate import Migrate
+
+from services import start_health_service
+
+
+# Create app
+def create_app(config=Config):
+    app = Flask(__name__)
+    app.config.from_object(config)
+    CORS(app, origins=[app.config["FRONTEND_URL"]])
+
+    # Add database
+    db.init_app(app)
+    Migrate(app, db)
+
+    # Register controllers
+    app.register_blueprint(test_bp)
+    app.register_blueprint(health_bp)
+    app.cli.add_command(seed)
+
+    # Route for checking if backend is running properly
+    @app.route("/")
+    def main():
+        return "Backend running!"
+
+    return app
+
+def run():
+    app = create_app()
+    start_health_service(app)
+    app.run()
+
+if __name__ == "__main__":
+    run()
