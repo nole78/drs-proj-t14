@@ -1,0 +1,39 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import type { UserRole } from '../dtos/user'
+import { decodeJwt, isExpired } from '../utils/jwt'
+import { tokenStorage } from '../utils/tokenStorage'
+import { SessionContext, type Session } from './SessionContext'
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
+  const token = useSyncExternalStore(tokenStorage.subscribe, tokenStorage.get)
+
+  const claims = useMemo(() => {
+    const payload = token ? decodeJwt(token) : null
+    return payload && !isExpired(payload) ? payload : null
+  }, [token])
+
+  const login = useCallback((newToken: string) => tokenStorage.set(newToken), [])
+
+  const logout = useCallback(() => {
+    // TODO: call the backend logout route (token blacklist) once it exists
+    tokenStorage.clear()
+    // Cached data belongs to the user who logged out
+    queryClient.clear()
+  }, [queryClient])
+
+  const session = useMemo<Session>(
+    () => ({
+      token: claims ? token : null,
+      claims,
+      isAuthenticated: claims !== null,
+      hasRole: (roles: UserRole[]) => claims !== null && roles.includes(claims.role),
+      login,
+      logout,
+    }),
+    [token, claims, login, logout],
+  )
+
+  return <SessionContext value={session}>{children}</SessionContext>
+}

@@ -1,0 +1,19 @@
+import { createBrowserRouter } from 'react-router'
+import { AppLayout } from './components/layout/AppLayout'
+import { LoginPage } from './pages/auth/LoginPage'
+import { NotFoundPage } from './pages/errors/NotFoundPage'
+import { HomePage } from './pages/home/HomePage'
+
+// Protected routes go inside a ProtectedRoute layout route, e.g.:
+//   { element: <ProtectedRoute />, children: [...] }                 // any logged-in user
+//   { element: <ProtectedRoute roles={['admin']} />, children: [...] } // only these roles
+export const router = createBrowserRouter([
+  {
+    element: <AppLayout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/login', element: <LoginPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+])
