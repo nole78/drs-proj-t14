@@ -50,6 +50,49 @@ Agenti prate postojeću strukturu i ne uvode nove foldere bez dogovora sa timom.
   Na drugim mestima se onda uvozi iz foldera: `from dtos import UserDTO`.
 - Ako takav import pravi kružnu zavisnost (circular import), ne dodaje se, nego se prijavljuje korisniku.
 
+## Struktura frontenda
+
+Važi isto kao za backend: prati se postojeća struktura, a novi folderi se ne uvode bez dogovora sa timom.
+
+| U `frontend/src/` | Sadržaj |
+|---|---|
+| `api/` | funkcije za pozive ka backendu, bez React-a; jedan fajl po resursu (`users.ts`), plus `httpClient.ts` i `queryClient.ts` |
+| `dtos/` | TypeScript tipovi za podatke sa mreže; jedan fajl po resursu (`user.ts` → `UserDTO`), prate `backend/src/dtos/` |
+| `hooks/` | React hook-ovi: `useSession` i query/mutation hook-ovi po resursu (`useUsers.ts`) |
+| `context/` | React context-i i njihovi provider-i (`SessionProvider`) |
+| `components/ui/` | generičke komponente bez poslovne logike (`Button`, `Input`, `Modal`) |
+| `components/layout/` | okvir sajta: `AppLayout`, `Navbar`, `ProtectedRoute` |
+| `components/<oblast>/` | komponente jedne oblasti (`components/locations/LocationCard.tsx`) |
+| `pages/<oblast>/` | stranice, po jedna za svaku rutu (`pages/admin/UsersPage.tsx`) |
+| `utils/` | pomoćne funkcije bez React-a (`jwt.ts`, `tokenStorage.ts`) |
+| `router.tsx` | sve rute aplikacije |
+
+- Komponente i stranice uvek idu u podfolder oblasti (`auth`, `admin`, `locations`, `catches`, `profile`, `errors`, ...), nikad direktno u `components/` ili `pages/`. Komponenta koju koristi više oblasti ide u `components/ui/`.
+- Imenovanje:
+  - komponente i stranice: PascalCase `.tsx`, fajl se zove kao komponenta; stranice se završavaju sa `Page` (`LoginPage.tsx`);
+  - hook-ovi: `useNesto.ts`;
+  - ostalo: camelCase `.ts` (`queryClient.ts`); fajlovi u `api/` po resursu u množini (`locations.ts`), u `dtos/` u jednini (`location.ts`).
+- Samo imenovani exporti (`export function LoginPage`), bez `export default`.
+- Nema `index.ts` fajlova za ponovni export (za razliku od `__init__.py` na backendu): uvozi se direktno iz fajla (`import type { UserDTO } from '../dtos/user'`).
+- Tipovi sa mreže imaju sufiks `DTO` i ista imena polja kao na backendu (`snake_case`, kako stižu).
+- Umesto TypeScript `enum`-a (zabranjen zbog `erasableSyntaxOnly`) koristi se `const` objekat i tip istog imena, kao `UserRole` u `dtos/user.ts`.
+
+### Pozivi ka backendu
+
+Primer celog toka je u [CONTRIBUTING.md](CONTRIBUTING.md#pozivi-ka-backendu).
+
+- Komponente i stranice ne zovu `fetch` ni `api` direktno, nego uvek kroz hook iz `hooks/`.
+- Funkcije u `api/` koriste `api` iz `api/httpClient.ts`: on dodaje token, vraća sadržaj polja `data` i za svaki odgovor koji nije 2xx baca `ApiError`.
+- Čitanje podataka ide kroz `useQuery`, a izmene (POST, PUT, PATCH, DELETE) kroz `useMutation`, koji u `onSuccess` poziva `invalidateQueries` za podatke koje je izmena promenila.
+- Query ključevi resursa su u objektu `<resurs>Keys` u fajlu njegovog hook-a (`locationKeys` u `useLocations.ts`), a ne kucaju se ručno po komponentama.
+- `useEffect` se ne koristi za učitavanje podataka, nego samo za ono što nije zahtev ka backendu (WebSocket, tajmeri, rad sa DOM-om).
+
+### Sesija i zaštićene rute
+
+- Token i uloga se čitaju samo kroz `useSession()`, nikad direktno iz `localStorage`.
+- Zaštićena stranica se ne proverava u samoj stranici, nego se njena ruta stavlja unutar `ProtectedRoute` u `router.tsx` (`roles` je spisak dozvoljenih uloga; bez njega može svaki prijavljeni korisnik).
+- Uloga iz tokena služi samo za prikaz i preusmeravanje; prava proverava backend.
+
 ## Kako se pišu testovi
 
 - Framework: **pytest**.

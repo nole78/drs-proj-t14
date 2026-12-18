@@ -57,7 +57,7 @@ drs-proj-t14/
 └── README.md
 ```
 
-> Detaljnija struktura (controllers, models, services, ...) i arhitektura biće dodate naknadno.
+Struktura foldera backenda i frontenda opisana je u [AGENTS.md](AGENTS.md#struktura-backenda) i važi za ceo tim. Kako se na frontendu pozivaju backend rute: [CONTRIBUTING.md](CONTRIBUTING.md#pozivi-ka-backendu).
 
 ## Pokretanje
 

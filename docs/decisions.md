@@ -13,7 +13,7 @@ Backend i frontend imaju svaki svoj `.env`, jer se pokreću odvojeno i svaki ima
 Klijent je React + Vite (TypeScript) umesto Next.js, po zahtevu asistenta. Zamenjuje odluku od 2026-12-13.
 
 ## 2026-12-14 — Privremena test ruta
-Ruta `/api/test` (`backend/src/controllers/test.py`) i njen prikaz na početnoj stranici (`frontend/src/App.tsx`) služe samo da provere vezu klijent → Engine → baza. Stoje dok se ne naprave pravi kontroleri, a tada se brišu, zajedno sa importom u `controllers/__init__.py` i registracijom u `app.py`.
+Ruta `/api/test` (`backend/src/controllers/test.py`) i njen prikaz na početnoj stranici služe samo da provere vezu klijent → Engine → baza. Stoje dok se ne naprave pravi kontroleri, a tada se brišu, zajedno sa importom u `controllers/__init__.py` i registracijom u `app.py`. Na klijentu se brišu `frontend/src/api/test.ts` i `frontend/src/hooks/useTestUsers.ts`, a tabela korisnika iz `frontend/src/pages/home/HomePage.tsx`.
 
 ## 2026-12-14 — `SET NULL` umesto `CASCADE` za autora lokacije
 Strani ključ `fishing_locations.author_id` → `users.id` ima `ondelete="SET NULL"`. Kad se obriše nalog autora (administrator može da briše naloge), njegove lokacije ostaju na platformi, a `author_id` postaje `NULL`.
@@ -56,3 +56,35 @@ Svaki zahtev za ulogu autora je poseban red u `verification_requests`, umesto je
 - `RESTRICT` bi sprečio brisanje svakog administratora koji je ikad obradio zahtev.
 - Logičko brisanje korisnika (`deleted_at`) nije uvedeno: svaki upit bi morao da filtrira obrisane, prijava da ih odbija, a email bi ostao zauzet. Revizija ko je šta odobrio nije tražena specifikacijom.
 - Zbog `SET NULL` se ne može zahtevati da obrađen zahtev ima `reviewer_id`; klijent prikazuje „obrisan administrator“.
+
+## 2026-12-18 — React Router za rute
+Rute klijenta vodi `react-router` (data router: `createBrowserRouter` u `frontend/src/router.tsx`). TanStack Router nije izabran iako koristimo TanStack Query: traži generisanje koda i rute po fajlovima, što je za ovaj projekat više nego što treba.
+
+Zajednički izgled sajta je layout ruta `AppLayout`, a zaštićene stranice su unutar layout rute `ProtectedRoute` sa spiskom dozvoljenih uloga.
+
+## 2026-12-18 — TanStack Query za podatke sa servera
+Svi zahtevi ka backendu idu kroz TanStack Query: čitanje kroz `useQuery`, izmene kroz `useMutation`. Komponente ne zovu `fetch`, nego hook iz `hooks/`, koji koristi funkciju iz `api/`. Stanje učitavanja i greške, keš, ponovni pokušaj i osvežavanje posle izmene time ne pišemo ručno sa `useEffect` i `useState`. Primer je u [CONTRIBUTING.md](../CONTRIBUTING.md#pozivi-ka-backendu).
+
+Podrazumevano (`frontend/src/api/queryClient.ts`): podaci su sveži 30 s, a neuspeo zahtev se ponavlja do 2 puta, osim za odgovore 4xx.
+
+## 2026-12-18 — JWT u `localStorage` i `Authorization` headeru
+Klijent čuva access token u `localStorage` i šalje ga u headeru `Authorization: Bearer <token>`.
+
+- Sesija preživi osvežavanje stranice i deli se između tabova.
+- Mana: JavaScript na stranici može da pročita token, pa bi ga XSS napad ukrao. httpOnly cookie bi to sprečio, ali traži CSRF zaštitu na backendu, pa je za ovaj projekat odbačen.
+- Kad backend vrati `401` na zahtev koji je imao token (istekao ili na crnoj listi), `api/httpClient.ts` briše token i korisnik je odjavljen. Token kome je `exp` prošao klijent ne smatra važećim ni pre prvog zahteva.
+
+## 2026-12-18 — Sadržaj JWT tokena
+Access token koji izdaje backend (flask-jwt-extended) ima sledeća polja. Tip na klijentu je `JwtPayload` u `frontend/src/dtos/jwt.ts`, i backend mora da ga prati.
+
+| Polje | Sadržaj | Ko ga postavlja |
+|---|---|---|
+| `sub` | id korisnika, kao string (flask-jwt-extended ne prihvata broj) | `create_access_token(identity=str(user.id))` |
+| `role` | `fisherman`, `author` ili `admin` (vrednost `UserRole`) | `additional_claims={"role": user.role.value}` |
+| `jti` | jedinstveni id tokena, ključ za crnu listu u Redis-u pri odjavi | biblioteka |
+| `exp`, `iat` | istek i vreme izdavanja, u sekundama od epohe | biblioteka |
+| `type` | `access` | biblioteka |
+
+Posledice:
+- Klijent ulogu iz tokena koristi samo za prikaz i preusmeravanje (`ProtectedRoute`). Backend ulogu proverava sam na svakoj zaštićenoj ruti.
+- Uloga u tokenu može da zastari: kad administrator odobri zahtev za autora, stari token i dalje kaže `fisherman` dok se korisnik ponovo ne prijavi. Ako to bude smetalo, dodaje se ruta koja izdaje novi token ili vraća trenutnog korisnika (`/api/auth/me`).
