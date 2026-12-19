@@ -26,7 +26,10 @@ def _find_by_email(email) -> User | None:
 def _email_taken() -> AuthError:
     return AuthError("Email je već zauzet", 409, fields={"email": "Email je već zauzet"})
 
-def register_user(data) -> User:
+def _issue_token(user: User) -> str:
+    return create_access_token(identity=str(user.id), additional_claims={"role": user.role.value})
+
+def register_user(data) -> tuple[str, User]:
     clean, error = validate_registration(data)
     if error:
         raise AuthError("Neispravni podaci", 400, fields=error)
@@ -42,7 +45,7 @@ def register_user(data) -> User:
         #U slucaju dve registracije istim mejlom, u istom trenutku
         db.session.rollback()
         raise _email_taken()
-    return user
+    return _issue_token(user), user
 
 
 def _blocked(seconds) -> AuthError:
@@ -84,7 +87,7 @@ def login_user(data) -> tuple[str, User]:
         raise AuthError("Pogrešan email ili lozinka", 401)
 
     redis_client.delete(attempts_key)
-    return create_access_token(identity=str(user.id)), user
+    return _issue_token(user), user
 
 def logout_token(payload: dict) -> None:
     ttl = max(1, int(payload["exp"] - time.time()))
