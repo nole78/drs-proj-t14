@@ -34,8 +34,7 @@ def validate_registration(data) -> tuple[dict, dict]:
     password = data.get("password")
     if not isinstance(password, str) or not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
         error["password"] = f"Lozinka mora imati {PASSWORD_MIN}-{PASSWORD_MAX} karaktera"
-    else:
-        clean["password"] = password
+    clean["password"] = password
 
     try:
         birth = date.fromisoformat(text_of("date_of_birth"))
