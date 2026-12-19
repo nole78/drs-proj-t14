@@ -1,5 +1,6 @@
 from flask import Flask
 from flask_cors import CORS
+from extensions import socketio
 from config import Config
 from controllers import test_bp, health_bp
 from development import seed
@@ -14,7 +15,8 @@ def create_app(config=Config):
     app = Flask(__name__)
     app.config.from_object(config)
     CORS(app, origins=[app.config["FRONTEND_URL"]])
-
+    socketio.init_app(app, cors_allowed_origins=app.config["FRONTEND_URL"],
+                       async_mode="threading", message_queue=app.config["SOCKETIO_MESSAGE_QUEUE"])
     # Add database
     db.init_app(app)
     Migrate(app, db)
@@ -34,7 +36,7 @@ def create_app(config=Config):
 def run():
     app = create_app()
     start_health_service(app)
-    app.run()
+    socketio.run(app)
 
 if __name__ == "__main__":
     run()
