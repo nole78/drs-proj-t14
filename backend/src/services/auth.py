@@ -10,6 +10,8 @@ from models import User
 from persistence import db, redis_client
 from services.register_validation import validate_registration
 
+_DUMMY_HASH = generate_password_hash("dummy-password")
+
 class AuthError(Exception):
     def __init__(self, message, status, fields=None, retry_after=None):
         super().__init__(message)
@@ -42,3 +44,21 @@ def register_user(data) -> User:
         raise _email_taken()
     return user
 
+
+def logout_token(payload: dict) -> None:
+    ttl = max(1, int(payload["exp"] - time.time()))
+    redis_client.set(f"blocklist:{payload['jti']}", 1, ex=ttl)
+
+
+def is_token_revoked(jti: str) -> bool:
+    return redis_client.exists(f"blocklist:{jti}") == 1
+
+
+def get_user_from_token(token) -> User | None:
+    try:
+        payload = decode_token(token)
+    except Exception:
+        return None
+    if payload.get("type") != "access" or is_token_revoked(payload["jti"]):
+        return None
+    return db.session.get(User, int(payload["sub"]))
