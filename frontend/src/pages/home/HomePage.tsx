@@ -1,10 +1,8 @@
 import { useHealth } from '../../hooks/useHealth'
-import { useTestUsers } from '../../hooks/useTestUsers'
 
 // TEMPORARY: backend connectivity test, remove once real pages exist (see docs/decisions.md)
 export function HomePage() {
   const health = useHealth()
-  const users = useTestUsers()
   const status = health.data
 
   return (
@@ -29,37 +27,6 @@ export function HomePage() {
           ))}
           <li>Provereno: {new Date(status.checked_at).toLocaleTimeString()}</li>
         </ul>
-      )}
-
-      {users.isPending ? (
-        <p>Učitavanje...</p>
-      ) : users.isError ? (
-        <p>DB greška</p>
-      ) : users.data.length === 0 ? (
-        <p>Nema korisnika</p>
-      ) : (
-        <table className="border-separate border-spacing-x-4 text-left">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Ime</th>
-              <th>Prezime</th>
-              <th>Email</th>
-              <th>Uloga</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.data.map((u) => (
-              <tr key={u.id}>
-                <td>{u.id}</td>
-                <td>{u.name}</td>
-                <td>{u.surname}</td>
-                <td>{u.email}</td>
-                <td>{u.role}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       )}
     </div>
   )
