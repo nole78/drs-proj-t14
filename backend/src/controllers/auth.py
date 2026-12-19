@@ -1,7 +1,8 @@
 from flask import Blueprint, request
+from flask_jwt_extended import current_user, get_jwt, jwt_required
 
 from dtos import UserDTO
-from services import AuthError, register_user
+from services import AuthError, login_user, logout_token, register_user
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -17,3 +18,19 @@ def _auth_error(error: AuthError):
 def register():
     user = register_user(request.get_json(silent=True))
     return {"data": UserDTO.from_user(user)}, 201
+
+@auth_bp.post("/login")
+def login():
+    token, user = login_user(request.get_json(silent=True))
+    return {"data": {"access_token": token, "user": UserDTO.from_user(user)}}
+
+@auth_bp.post("/logout")
+@jwt_required()
+def logout():
+    logout_token(get_jwt())
+    return "", 204
+
+@auth_bp.get("/me")
+@jwt_required()
+def me():
+    return {"data": UserDTO.from_user(current_user)}
