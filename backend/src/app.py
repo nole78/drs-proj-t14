@@ -5,6 +5,7 @@ from controllers import health_bp, auth_bp
 from development import seed
 from persistence import db
 from flask_migrate import Migrate
+from middlewares import jwt
 
 from services import start_health_service
 
@@ -18,6 +19,9 @@ def create_app(config=Config):
     # Add database
     db.init_app(app)
     Migrate(app, db)
+
+    # JWT authentication
+    jwt.init_app(app)
 
     # Register controllers
     app.register_blueprint(auth_bp)
