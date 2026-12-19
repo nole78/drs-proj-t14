@@ -45,6 +45,47 @@ def register_user(data) -> User:
     return user
 
 
+def _blocked(seconds) -> AuthError:
+    minutes = max(1, -(-seconds // 60))
+    return AuthError(f"Previše neuspešnih pokušaja. Pokušajte ponovo za {minutes} min.",
+                     429, retry_after=seconds)
+
+
+def login_user(data) -> tuple[str, User]:
+    data = data if isinstance(data, dict) else {}
+    email, password = data.get("email"), data.get("password")
+    if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
+        raise AuthError("Email i lozinka su obavezni", 400)
+    email = email.strip().lower()
+
+    max_attempts = current_app.config["LOGIN_MAX_ATTEMPTS"]
+    block_seconds = current_app.config["LOGIN_BLOCK_SECONDS"]
+    block_key, attempts_key = f"login_block:{email}", f"login_fail:{email}"
+
+    ttl = redis_client.ttl(block_key)
+    if ttl > 0:
+        raise _blocked(ttl)
+
+    pipeline = redis_client.pipeline()
+    pipeline.incr(attempts_key)
+    pipeline.expire(attempts_key, block_seconds, nx=True)
+    attempts = pipeline.execute()[0]
+    if attempts > max_attempts:
+        raise _blocked(block_seconds)
+
+    user = _find_by_email(email)
+    password_ok = check_password_hash(user.password_hash if user else _DUMMY_HASH, password)
+
+    if not user or not password_ok:
+        if attempts >= max_attempts:
+            redis_client.set(block_key, 1, ex=block_seconds)
+            redis_client.delete(attempts_key)
+            raise _blocked(block_seconds)
+        raise AuthError("Pogrešan email ili lozinka", 401)
+
+    redis_client.delete(attempts_key)
+    return create_access_token(identity=str(user.id)), user
+
 def logout_token(payload: dict) -> None:
     ttl = max(1, int(payload["exp"] - time.time()))
     redis_client.set(f"blocklist:{payload['jti']}", 1, ex=ttl)
