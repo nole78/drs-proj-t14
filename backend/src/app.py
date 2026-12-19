@@ -1,7 +1,7 @@
 from flask import Flask
 from flask_cors import CORS
 from config import Config
-from controllers import test_bp, health_bp
+from controllers import test_bp, health_bp, auth_bp
 from development import seed
 from persistence import db
 from flask_migrate import Migrate
