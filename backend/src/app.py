@@ -1,7 +1,7 @@
 from flask import Flask
 from flask_cors import CORS
 from config import Config
-from controllers import test_bp, health_bp, auth_bp
+from controllers import health_bp, auth_bp
 from development import seed
 from persistence import db
 from flask_migrate import Migrate
@@ -20,7 +20,7 @@ def create_app(config=Config):
     Migrate(app, db)
 
     # Register controllers
-    app.register_blueprint(test_bp)
+    app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
     app.cli.add_command(seed)
 
