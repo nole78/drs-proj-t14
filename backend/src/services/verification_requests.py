@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from models import VerificationRequest, User
@@ -46,6 +47,43 @@ def list_requests(status=None) -> list[VerificationRequest]:
         query = query.where(VerificationRequest.status == status)
     
     return db.session.scalars(query).all()
+
+def _get_pending(request_id) -> VerificationRequest:
+    verification_request = db.session.get(VerificationRequest, request_id, with_for_update=True)
+    if verification_request is None:
+        raise VerificationError("Zahtev ne postoji", 404)
+    if verification_request.status != VerificationStatus.PENDING:
+        raise VerificationError("Zahtev je već obrađen", 409)
+    return verification_request
+
+def _emit_review(verification_request):
+    data = asdict(VerificationRequestDTO.from_verification_request(verification_request))
+    socketio.emit("verification_request:reviewed", data, to="admins")
+    socketio.emit("verification_request:reviewed", data, to=f"user:{verification_request.requester_id}")
+
+def approve_request(request_id, reviewer_id) -> VerificationRequest:
+    verification_request = _get_pending(request_id)
+    verification_request.status = VerificationStatus.ACCEPTED
+    verification_request.reviewer_id = reviewer_id
+    verification_request.reviewed_at = func.now()
+    verification_request.requester.role =  UserRole.AUTHOR
+    db.session.commit()
+
+    _emit_review(verification_request)
+    return verification_request
+
+def deny_request(request_id, reviewer_id, reason) -> VerificationRequest:
+    if not isinstance(reason, str) or not reason.strip():
+        raise VerificationError("Razlog odbijanja je obavezan", 400)
+    verification_request = _get_pending(request_id)
+    verification_request.status = VerificationStatus.DENIED
+    verification_request.reason = reason.strip()
+    verification_request.reviewer_id = reviewer_id
+    verification_request.reviewed_at = func.now()
+    db.session.commit()
+
+    _emit_review(verification_request)
+    return verification_request
 
 
 
