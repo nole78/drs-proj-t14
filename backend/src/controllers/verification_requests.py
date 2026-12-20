@@ -5,7 +5,7 @@ from dtos import VerificationRequestDTO
 from middlewares import role_required
 from models.user import UserRole
 from models.verification_request import VerificationStatus
-from services import VerificationError, create_request, list_requests, approve_request, deny_request
+from services import VerificationError, create_request, list_requests, approve_request, deny_request, me_request
 
 verification_request_bp= Blueprint("verification_request", __name__, url_prefix="/api/verification-requests")
 
@@ -40,4 +40,12 @@ def deny(request_id):
     data = request.get_json(silent=True)
     reason = data.get("reason") if isinstance(data, dict) else None
     verification_request = deny_request(request_id, current_user.id, reason)
+    return {"data": VerificationRequestDTO.from_verification_request(verification_request)}
+
+@verification_request_bp.get("/me")
+@role_required(UserRole.FISHERMAN, UserRole.AUTHOR)
+def me():
+    verification_request = me_request(current_user.id)
+    if verification_request is None:
+        return {"data": None}
     return {"data": VerificationRequestDTO.from_verification_request(verification_request)}

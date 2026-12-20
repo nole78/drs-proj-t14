@@ -14,12 +14,24 @@ class VerificationError(Exception):
         self.message = message
         self.status = status
 
-def create_request(user_id) -> VerificationRequest :
-    #return here if not valid ID
+def _verify_user(user_id) -> User:
     user = db.session.get(User, user_id)
     if user is None:
-        raise VerificationError("Korisnik ne postoji", 404)
-    #Check if its a fishermen --> not unathorized
+            raise VerificationError("Korisnik ne postoji", 404)
+        #Check if its a fishermen --> not unathorized
+    return user
+def _find_latest_by_user(user_id) -> VerificationRequest:
+    verification_request = db.session.scalar(
+    db.select(VerificationRequest)
+    .where(VerificationRequest.requester_id == user_id)
+    .order_by(VerificationRequest.created_at.desc()))
+   
+    return verification_request
+
+def create_request(user_id) -> VerificationRequest :
+    #return here if not valid ID
+    user = _verify_user(user_id)
+
     if user.role != UserRole.FISHERMAN:
         raise VerificationError("Samo ribolovac može da pošalje zahtev", 403)
     if any(r.status == VerificationStatus.PENDING for r in user.verification_requests):
@@ -84,6 +96,12 @@ def deny_request(request_id, reviewer_id, reason) -> VerificationRequest:
 
     _emit_review(verification_request)
     return verification_request
+
+def me_request(user_id) -> VerificationRequest:
+    user =  _verify_user(user_id)
+    verification_request = _find_latest_by_user(user_id)
+    return verification_request
+    
 
 
 
