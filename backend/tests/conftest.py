@@ -4,8 +4,11 @@ Tests run against a separate Postgres database (TEST_DATABASE_URL), never the de
 - the database is created automatically if it doesn't exist,
 - at the start of every test run the schema is dropped and rebuilt with the real migrations,
 - before every test all tables are emptied, so tests don't depend on each other or on their order.
+
+Redis is never the dev Redis either: every test gets its own empty fakeredis (see fake_redis).
 """
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -50,10 +53,15 @@ def _ensure_test_database(url: str) -> None:
 def app():
     from flask_migrate import upgrade
     from app import create_app
+    from config import Config
     from persistence import db
 
+    class TestConfig(Config):
+        # socketio.test_client refuses to run with a message queue; one process needs none
+        SOCKETIO_MESSAGE_QUEUE = None
+
     _ensure_test_database(TEST_DATABASE_URL)
-    flask_app = create_app()
+    flask_app = create_app(TestConfig)
     flask_app.config["TESTING"] = True
 
     # Short app context only for the setup; it must not stay open for the whole run (see clean_database)
@@ -93,6 +101,45 @@ def upload_dir(app, tmp_path, monkeypatch):
     return directory
 
 
+@pytest.fixture(autouse=True)
+def fake_redis(app, monkeypatch):
+    """Every test gets its own empty in-memory Redis (fakeredis), never the dev Redis.
+
+    Modules hold their own reference to the client (`from persistence import redis_client`), so
+    replacing it in persistence alone would not reach them: it is replaced in every loaded module
+    that holds the real client (auth, health, cache, and any module added later).
+    """
+    import fakeredis
+    from persistence.redis_client import redis_client as real_client
+
+    fake = fakeredis.FakeRedis(decode_responses=True)
+    for module in list(sys.modules.values()):
+        if getattr(module, "redis_client", None) is real_client:
+            monkeypatch.setattr(module, "redis_client", fake)
+    return fake
+
+
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def socket_client(app):
+    """Opens Socket.IO connections: socket_client(token) or socket_client(auth={...}).
+
+    Connections left open are closed after the test, so no room membership leaks into the next one.
+    """
+    from extensions import socketio
+
+    opened = []
+
+    def connect(token=None, *, auth=None):
+        test_client = socketio.test_client(app, auth=auth if auth is not None else {"token": token})
+        opened.append(test_client)
+        return test_client
+
+    yield connect
+    for test_client in opened:
+        if test_client.is_connected():
+            test_client.disconnect()

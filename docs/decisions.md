@@ -163,3 +163,70 @@ Dopunjuje „Slike van baze“ (2026-12-15). Baza u `image_path` čuva samo klju
 - Stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), pa dva istovremena upload-a ne ostavljaju fajl bez zapisa. Brisanje starog fajla nikad ne obara zahtev: greška se upiše u log, a najgore što ostaje je višak fajla.
 - Za sada se slike čuvaju lokalno (`backend/uploads/`, u Docker-u volume) i servira ih backend sa dugim keširanjem (ključ nikad ne dobija novi sadržaj). Lokalni disk radi dok sve instance backend-a dele isti folder; za deploy (besplatni Render nema trajni disk) prelazi se na Cloudinary. Koraci su u CONTRIBUTING.md, odeljak „Slike“.
 - `ImageError` i prevelik zahtev se vraćaju kao JSON u svim blueprint-ima (`400` / `413`, `fields.image`), pa profili, ulovi i komentari ne pišu svoje handlere.
+
+## 2026-12-21 — Ocene i omiljene lokacije
+Specifikacija: „Ostali korisnici mogu da ocene lokaciju ocenom na skali od jedan do pet, da je dodaju u listu omiljenih“.
+
+- Rute: `PUT` / `DELETE /api/locations/<id>/rating` (telo `{"value": 1..5}`), `PUT` / `DELETE /api/locations/<id>/favorite` i `GET /api/locations/favorites` (moje omiljene). `PUT` i `DELETE` su idempotentni: ponovljen zahtev ostavlja isto stanje, a uklanjanje nečega čega nema nije greška.
+- Ocenjuje svaki prijavljeni korisnik osim autora lokacije (`403`), uključujući druge autore i administratore. Ocena je samo ceo broj od 1 do 5 (ne `4.5`, `"5"` ni `true`). Redosled provera je isti kao kod izmene: `404`, pa `403`, pa `400`.
+- U omiljene može da doda svako, i autor svoju lokaciju (utiče samo na njegovu listu).
+- Jedna ocena i jedna omiljena po korisniku i lokaciji (složeni primarni ključ). Upis je jedna naredba `INSERT ... ON CONFLICT` (za ocenu `DO UPDATE`, za omiljenu `DO NOTHING`), pa dva istovremena klika ne mogu da padnu na ključu, što bi se desilo sa „pronađi pa dodaj“.
+- Odgovori su `204` bez tela: frontend posle izmene ponovo učitava detalj (`invalidateQueries`), pa se prosek i brojevi računaju na jednom mestu.
+- `my_rating` i `is_favorite` su samo u detalju, ne u listi za mapu (do 500 lokacija pri svakom pomeranju mape). Detalj je javan, uz opcionu prijavu: bez tokena su `null` i `false`. Istekao ili opozvan token na detalju i dalje daje `401` (biblioteka prašta samo token koji nedostaje); frontend tada odjavljuje korisnika i ponovo učitava stranicu.
+- Logički obrisana lokacija se ne može oceniti ni dodati u omiljene (`404`). Postojeće ocene i omiljene ostaju u bazi, ali se ne prikazuju, jer svi upiti kreću od `active_locations()`. Lista omiljenih je od najnovije, bez straničenja.
+- Svaka promena ocene ili omiljene poziva `on_locations_changed()` iz `services/locations.py`, isto mesto gde faza 6 briše keš popularnih lokacija.
+- Ocene i omiljene imaju svoje fajlove (`services/location_ratings.py`, `services/location_favorites.py` i istoimene kontrolere), odvojeno od same lokacije, a URL-ovi ostaju pod `/api/locations`. Pomoćne funkcije koje dele sa lokacijama (`get_active_location`, `summary_query`, `load_summaries`, `on_locations_changed`) su javne (bez `_`), a zavisnost ide samo u jednom smeru: oni uvoze iz `locations.py`, nikad obrnuto, pa nema kružnog importa.
+- `LocationError` se vraća kao JSON u svim blueprint-ima (`app_errorhandler`, kao `ImageError`), jer ga bacaju i blueprint-i ocena i omiljenih.
+- Za profil autora (prosečna ocena) i izveštaj: ocene logički obrisanih lokacija ne treba računati, pa i ti upiti treba da kreću od `active_locations()`.
+
+## 2026-12-21 — Keš popularnih lokacija
+Specifikacija: „keširanje liste najpopularnijih lokacija (npr. po oceni ili broju omiljenih)“ i „Obavezno definisati TTL i strategiju invalidacije keša“.
+
+- `GET /api/locations/popular` vraća najviše 10 lokacija (kartica kao na mapi, plus `favorite_count`). Javna je kao mapa, pa je jedna lista za sve i jedan ključ u Redis-u (`locations:popular`).
+- Rangiranje je Bayesov prosek: svaka lokacija kreće sa 5 zamišljenih ocena jednakih proseku svih ocena na sajtu, pa `skor = (5 × prosek sajta + zbir ocena) / (5 + broj ocena)`. Tako jedna petica ne pobeđuje četrdeset ocena sa prosekom 4,8, što bi se desilo sa običnim prosekom. Pri istom skoru prednost ima lokacija sa više omiljenih. Omiljene nisu deo formule, jer bi za to trebalo izmisliti težinu (koliko zvezdica vredi jedna omiljena).
+- Lokacije bez ocena i logički obrisane lokacije nisu u listi, a ocene obrisanih lokacija se ne računaju ni u prosek sajta.
+- Strategija: cache-aside. Čitanje vraća listu iz Redis-a ili je računa iz baze i čuva. Svaka promena koja može da pomeri listu (dodavanje, izmena i brisanje lokacije, slika, ocena, omiljena) posle commit-a briše ključ (`on_locations_changed()` u `services/locations.py`), pa je sledeće čitanje sveže. Ključ se briše, a ne menja, da logika rangiranja postoji samo na jednom mestu.
+- TTL je 10 minuta i služi samo kao zaštita: ako brisanje ključa izostane ili ne uspe, zastarela lista nestaje najkasnije posle 10 minuta. Isto važi za retku trku u kojoj čitanje koje je počelo pre promene upiše staru listu posle brisanja.
+- Redis je samo keš, baza je izvor istine: ako Redis ne radi, lista se računa iz baze, a promene uspevaju (greška se upiše u log). Pomoćne funkcije su u `persistence/cache.py` (`cache_get`, `cache_set`, `cache_delete`) i nikad ne bacaju grešku.
+- Testovi koriste `fakeredis` (Redis u memoriji): fixture `fake_redis` u `tests/conftest.py` svakom testu daje prazan Redis, nikad razvojni.
+- Za top listu autora (izveštaj): briše je ista vrsta promena (ocene i lokacije), pa njen ključ treba dodati u `on_locations_changed()`, umesto da se pravi nova kuka.
+
+## 2026-12-21 — WebSocket: sobe i događaji
+Obaveštenja u realnom vremenu idu preko Socket.IO (`flask-socketio` na backendu, `socket.io-client` na frontendu). Prvo se koriste za zahteve za ulogu autora, a ista infrastruktura služi i za obaveštenja pratiocima o novom ulovu.
+
+**Konekcija**
+- Klijent šalje access token u `auth`: `io(API_URL, { auth: { token } })`. Na `connect` (`controllers/socket_events.py`) token se proverava kao na REST rutama (`get_user_from_token`): bez tokena, sa neispravnim, isteklim ili opozvanim tokenom, i za obrisanog korisnika, veza se odbija.
+- Token se proverava samo pri povezivanju. Kad istekne ili se korisnik odjavi, otvorena veza ostaje dok je klijent ne zatvori, pa je frontend zatvara pri odjavi i pri promeni tokena.
+
+**Sobe**
+
+| Soba | Ko ulazi | Za šta |
+|---|---|---|
+| `user:<id>` | svaki prijavljeni korisnik (svi njegovi tabovi) | obaveštenja samo za tog korisnika |
+| `admins` | administratori | novi i obrađeni zahtevi za ulogu autora |
+
+Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent ne bira sobe, nego ih određuje server iz tokena, pa niko ne može da sluša tuđa obaveštenja.
+
+**Događaji**
+
+| Događaj | Kome | Kada |
+|---|---|---|
+| `verification_request:created` | `admins` | ribolovac je poslao zahtev |
+| `verification_request:reviewed` | `admins` i `user:<id>` podnosioca | administrator je odobrio ili odbio zahtev |
+
+- Ime događaja je `<resurs>:<šta se desilo>`, u prošlom vremenu, jer javlja nešto što se već desilo.
+- Payload je isti DTO koji vraća REST ruta (`VerificationRequestDTO`, preko `asdict`), pa frontend nema poseban tip za događaje.
+- Događaj se šalje tek posle uspešnog `commit`-a, da klijent nikad ne dobije obaveštenje o nečemu što nije sačuvano.
+- Frontend na događaj, i posle ponovnog povezivanja, poziva `invalidateQueries` za zahteve, umesto da sam menja keš. Podaci tako uvek dolaze sa servera, a događaj propušten dok veza nije radila ne pravi razliku.
+
+**Uloga posle odobrenja**
+- Backend proverava ulogu iz baze (`role_required`), pa je odobreni korisnik autor odmah. Frontend ulogu čita iz tokena, a stari token i dalje kaže `fisherman`.
+- Zato frontend na `verification_request:reviewed` sa statusom `accepted` poziva `POST /api/auth/token`: vraća novi token sa trenutnom ulogom iz baze (isti oblik kao login), a stari opoziva. Frontend novi token sačuva kroz `login()` iz `useSession`, bez ponovne prijave, i ponovo otvara WebSocket vezu, kao pri svakoj promeni tokena.
+
+**`async_mode = "threading"`**
+- Radi sa običnim Flask kodom, SQLAlchemy-jem i `threading` nitima (health servis) bez monkey patching-a, koji traže `eventlet` i `gevent`. WebSocket transport daje `simple-websocket`.
+- Backend se pokreće kroz `socketio.run(app)` (`run()` u `app.py`), a ne `app.run()`. Ispod je Werkzeug server, koji nije za produkciju: bez terminala (npr. u Docker-u) `socketio.run` odbija da se pokrene bez `allow_unsafe_werkzeug=True`, pa se server za deploy bira posebno.
+
+**Redis kao message queue**
+- `SOCKETIO_MESSAGE_QUEUE` je `REDIS_URL`: događaji idu kroz Redis, pa emit radi i kad backend ima više procesa, i iz zasebnog procesa koji nije web server (npr. worker). Bez queue-a bi događaj stigao samo do klijenata povezanih na isti proces.
+- Testovi rade bez queue-a (`SOCKETIO_MESSAGE_QUEUE = None` u `tests/conftest.py`), jer `socketio.test_client` ne radi sa njim. Zato je to posebno podešavanje, a ne isti `REDIS_URL`, koji testovi i dalje koriste za crnu listu tokena.
