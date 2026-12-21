@@ -1,33 +1,29 @@
-import { useHealth } from '../../hooks/useHealth'
+import { HomeFooter } from '../../components/home/HomeFooter'
+import { HomeHero } from '../../components/home/HomeHero'
+import { HomeNavbar } from '../../components/home/HomeNavbar'
+import { FOOTER_COLUMNS, HOW_IT_WORKS_STEPS, MAP_SPOTS, TOP_AUTHORS } from '../../components/home/homeContent'
+import { ScrollFish } from '../../components/home/ScrollFish'
+import { HowItWorksSection } from '../../components/home/HowItWorksSection'
+import { TopAuthorsSection } from '../../components/home/TopAuthorsSection'
 
-// TEMPORARY: backend connectivity test, remove once real pages exist (see docs/decisions.md)
+// The welcome page: what Ribarac is, then the way to sign in or join.
+// It has its own navbar and full-width sections, so it sits outside AppLayout (see router.tsx).
 export function HomePage() {
-  const health = useHealth()
-  const status = health.data
-
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4">
-      <h1 className="text-3xl font-semibold">Ribolovne lokacije</h1>
-
-      {health.isPending ? (
-        <p>Učitavanje...</p>
-      ) : health.isError ? (
-        <p>Backend nije dostupan</p>
-      ) : !status ? (
-        <p>Health status nije dostupan</p>
-      ) : (
-        <ul className="text-center">
-          {(['database', 'redis'] as const).map((name) => (
-            <li key={name}>
-              {name}:{' '}
-              {status[name].running
-                ? `radi (${status[name].latency_ms} ms)`
-                : `ne radi (${status[name].error})`}
-            </li>
-          ))}
-          <li>Provereno: {new Date(status.checked_at).toLocaleTimeString()}</li>
-        </ul>
-      )}
+    <div className="min-h-svh bg-paper font-brand text-ink antialiased">
+      <title>Ribarac · ribolovne lokacije Srbije</title>
+      <meta
+        name="description"
+        content="Ribarac je mapa ribolovnih lokacija Srbije: ciljane ribe, sezona, oprema i ocene ribolovaca za svaku vodu."
+      />
+      <HomeNavbar />
+      <ScrollFish />
+      <main>
+        <HomeHero />
+        <HowItWorksSection steps={HOW_IT_WORKS_STEPS} spots={MAP_SPOTS} />
+        <TopAuthorsSection authors={TOP_AUTHORS} />
+      </main>
+      <HomeFooter columns={FOOTER_COLUMNS} />
     </div>
   )
 }
