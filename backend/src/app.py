@@ -2,7 +2,7 @@ from flask import Flask
 from flask_cors import CORS
 from extensions import socketio
 from config import Config
-from controllers import health_bp, auth_bp, verification_request_bp
+from controllers import health_bp, auth_bp, fish_bp, badges_bp, locations_bp, images_bp, verification_request_bp
 from development import seed
 from persistence import db
 from flask_migrate import Migrate
@@ -29,6 +29,10 @@ def create_app(config=Config):
     app.register_blueprint(auth_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(verification_request_bp)
+    app.register_blueprint(fish_bp)
+    app.register_blueprint(badges_bp)
+    app.register_blueprint(locations_bp)
+    app.register_blueprint(images_bp)
     app.cli.add_command(seed)
 
     # Route for checking if backend is running properly

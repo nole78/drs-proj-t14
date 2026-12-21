@@ -88,3 +88,78 @@ Access token koji izdaje backend (flask-jwt-extended) ima sledeća polja. Tip na
 Posledice:
 - Klijent ulogu iz tokena koristi samo za prikaz i preusmeravanje (`ProtectedRoute`). Backend ulogu proverava sam na svakoj zaštićenoj ruti.
 - Uloga u tokenu može da zastari: kad administrator odobri zahtev za autora, stari token i dalje kaže `fisherman` dok se korisnik ponovo ne prijavi. Ako to bude smetalo, dodaje se ruta koja izdaje novi token ili vraća trenutnog korisnika (`/api/auth/me`).
+
+## 2026-12-21 — Logičko brisanje lokacija (`deleted_at`)
+Brisanje lokacije postavlja `fishing_locations.deleted_at` na trenutno vreme, umesto da obriše red. `NULL` znači da je lokacija aktivna.
+
+- Na lokaciju su vezani podaci drugih korisnika (ocene, omiljene, ulovi, komentari). Pravo brisanje bi ih obrisalo preko `CASCADE`, iako ih ti korisnici nisu brisali.
+- Za korisnike je logičko brisanje odbačeno (vidi 2026-12-15), jer bi email ostao zauzet. Lokacija nema jedinstvenih polja, pa tog problema nema.
+- Vreme umesto `bool` kolone: isti trošak, a zna se kada je obrisana i lako se vraća (`deleted_at = NULL`).
+- Svaki upit mora da preskoči obrisane lokacije: mapa, lista, popularne lokacije, profil autora (broj i lista lokacija), prosečne ocene, top autori i PDF izveštaj. Obrisana lokacija se ponaša kao da ne postoji: detalji, izmena, ocena i omiljene vraćaju `404`.
+- Šta se prikazuje u dnevniku ulova za ulov na obrisanoj lokaciji odlučuje vlasnik dnevnika ulova.
+
+## 2026-12-21 — Sezona i doba dana kao nizovi enuma
+`recommended_seasons` i `recommended_times_of_day` su Postgres nizovi postojećih enum tipova (`season[]`, `timeofday[]`), jer lokacija često ima više dobrih sezona (npr. proleće i jesen).
+
+- Bar jedna vrednost je obavezna (`CHECK cardinality(...) >= 1`).
+- Za filtriranje se koristi `.contains([Season.AUTUMN])` (Postgres `@>`); `.any()` je u SQLAlchemy 2.1 zastareo.
+- `downgrade` migracije zadržava samo prvi element niza.
+- Novi član enuma (`WaterType.GRAVEL_PIT`) traži ručno pisanu migraciju (`ALTER TYPE ... ADD VALUE`) van transakcije (`autocommit_block`); `downgrade` pravi tip ponovo bez te vrednosti i namerno puca ako je neka lokacija koristi.
+
+## 2026-12-21 — `code` za oznake (badges)
+Tabela `badges` ima kolonu `code` (`night_fishing`, `free`, `kid_friendly`, `permit_required`, ...): jedinstvenu, malim slovima sa donjom crtom, i nikad je ne prikazujemo korisniku.
+
+- Klijent po njoj bira ikonicu, a filter je čitljiv (`?badge=night_fishing`).
+- `id` zavisi od redosleda upisa i razlikuje se između baza; `name` je tekst za prikaz i sme da se menja.
+- Ime je za ljude, kod je za kod.
+
+## 2026-12-21 — Ocene i omiljene lokacije
+Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, a ne obične vezne tabele.
+
+- Složeni primarni ključ garantuje jednu ocenu, odnosno jedno označavanje omiljene, po korisniku i lokaciji. Upis ide kao Postgres upsert (`INSERT ... ON CONFLICT`), pa ni dva istovremena zahteva ne prave duplikat.
+- Redosled kolona u ključu prati najčešći upit, jer indeks pomaže samo upitima koji filtriraju po njegovim levim kolonama: kod ocena je `(location_id, user_id)` (prosek po lokaciji), a kod omiljenih `(user_id, location_id)` (moje omiljene). Druga kolona ima zaseban indeks.
+- Omiljene nisu `relationship(secondary=...)` na korisniku, jer bi takva lista sadržala i obrisane lokacije. Svako čitanje je eksplicitan upit koji ih preskače.
+- Prosečna ocena i broj ocena se računaju upitom (`AVG`, `COUNT`), ne čuvaju se kao kolone na lokaciji. Jedan izvor istine; brzinu za listu popularnih lokacija daje Redis keš.
+- Pravilo da autor ne ocenjuje svoju lokaciju zavisi od druge tabele, pa ga proverava servis, ne baza.
+- Brisanje korisnika briše i njegove ocene i omiljene (`ON DELETE CASCADE`).
+
+## 2026-12-21 — Demo podaci u seed-u
+`seed` pored tri test korisnika dodaje još pet autora i pet ribolovaca, fiksnu listu riba i oznaka, dvadesetak stvarnih lokacija i nasumične ocene i omiljene.
+
+- Ocene i omiljene se prave sa fiksnim `random.Random(42)`, pa svi u timu dobijaju iste podatke.
+- Svi seed-ovi, uključujući `seed_users`, preskaču ono što već postoji (po email-u, imenu ribe, kodu oznake; lokacije samo u praznu tabelu), pa `seed` može da se pokrene više puta i na bazi koja je već seed-ovana.
+- Za potpuno čistu bazu koristi se `docker compose down -v` i `docker compose up -d` (**briše sve podatke**), pa `db upgrade` i `seed`. `db downgrade base` ne služi za to: `downgrade` migracije za šljunčaru namerno puca dok postoje lokacije tog tipa, a seed ih dodaje.
+
+## 2026-12-21 — Upiti nad lokacijama kroz `active_locations()`
+Svaki upit nad lokacijama počinje od `active_locations()` iz `services/locations.py`, koji već preskače obrisane lokacije (`deleted_at IS NULL`).
+
+- Globalni filter (`with_loader_criteria`, kao `HasQueryFilter` u EF Core) je odbačen: menja svaki upit u sesiji, pa bi tiho promenio i upite drugih članova tima (profil autora, izveštaj, ulovi) i učitavanje relacija.
+- Ko piše novi upit nad lokacijama (popularne, profil autora, izveštaj), kreće od `active_locations()` (`from services import active_locations`).
+- Funkcija je u `services/`, a ne u `persistence/`: `persistence/__init__.py` bi morao da uvozi modele, a modeli uvoze `persistence`, pa bi nastao kružni import koji zavisi od redosleda uvoza.
+
+## 2026-12-21 — Lista lokacija za mapu i pretraga
+`GET /api/locations` vraća lokacije za mapu: `{"data": {"items": [...], "truncated": false}}`.
+
+- `bbox=minLon,minLat,maxLon,maxLat` je pravougaonik vidljivog dela mape; mapa ga šalje pri svakom pomeranju i zumiranju. Nije obavezan: pretraga ide po celoj Srbiji, pa frontend posle zumira mapu na rezultate.
+- Nema paginacije (mapa ne lista strane). Najviše 500 rezultata; ako ih ima više, `truncated` je `true` i korisnik treba da zumira ili suzi pretragu. `truncated` je unutar `data` jer `httpClient` na frontendu vraća samo `data`.
+- Filteri se ponavljaju: `water_type`, `difficulty` i `fish` (id) znače „bilo koji od“, a `badge` (kod oznake) znači „sve navedene“ (`?badge=free&badge=kid_friendly`).
+- `search` traži deo imena bez obzira na velika slova i dijakritike (`saran` nalazi „Šaran“), preko Postgres ekstenzije `unaccent` (migracija `7c41e2a9b6d3`). Ograničenja: `palanka` ne nalazi „Palanke“ (padeži; za to bi trebala pretraga celog teksta sa srpskim rečnikom), a `djuro` ne nalazi „Đuro“ (`unaccent` pretvara đ u d, pa `duro` radi). `%` i `_` se traže kao obični znakovi.
+- Lista i detalji su javni (bez prijave), jer je mapa početna strana.
+
+## 2026-12-21 — Izmena i brisanje lokacije
+- `PUT` menja celu lokaciju: forma za izmenu uvek šalje sva polja, pa kreiranje i izmena dele istu validaciju. Liste riba i oznaka se zamenjuju poslatim listama.
+- Kreira samo uloga autor. Izmenu i brisanje proverava vlasništvo, ne uloga: autor kome je uloga oduzeta i dalje može da ispravi ili obriše ono što je objavio. Administrator ne briše tuđe lokacije, jer specifikacija to pravo daje samo autoru lokacije.
+- Redosled provera: `404` (ne postoji ili je obrisana), pa `403` (nije vlasnik), pa `400` (neispravni podaci), da neko ko nije vlasnik ne dobije detalje validacije.
+- Validacija oblika podataka (`services/location_validation.py`) ne pristupa bazi; da li poslati id-jevi riba i oznaka postoje proverava servis i vraća grešku u istom obliku (`fields`).
+
+## 2026-12-21 — Slike: ključ u bazi, obrada pri upload-u, lokalno pa Cloudinary
+Dopunjuje „Slike van baze“ (2026-12-15). Baza u `image_path` čuva samo ključ (`locations/<uuid>.webp`), nikad URL; URL se pravi iz ključa (`IMAGE_BASE_URL` + ključ). Prelazak na drugo skladište (Cloudinary) tako ne menja nijedan red u bazi.
+
+- Ključ je uuid, a ne heš sadržaja: dva zapisa sa istom fotografijom dobijaju dva fajla, pa brisanje jednog nikad ne kvari drugi.
+- Svaka slika se pri upload-u obrađuje (Pillow): prihvataju se samo JPEG, PNG i WebP po sadržaju fajla, primenjuje se rotacija sa telefona, smanjuje se na najviše 1600 px i čuva kao WebP. Svi metapodaci se brišu, i GPS koordinate, jer bi fotografija tajnog mesta za pecanje inače otkrivala tačnu lokaciju. Najviše 10 MB po zahtevu i 40 megapiksela po slici (zaštita od „decompression bomb“ fajlova).
+- Slika se šalje zasebnim multipart zahtevom posle kreiranja (`PUT /api/locations/<id>/image`, `DELETE` za uklanjanje), pa JSON forma i njena validacija ostaju iste.
+- Slika lokacije nije obavezna, ni u API-ju ni u formi (kao mesto na mapi bez fotografije); bez slike se prikazuje zamenska slika.
+- Zamena slike: novi fajl, pa commit, pa brisanje starog. Ako commit ne uspe, novi fajl se briše, a stara slika ostaje. Logički obrisana lokacija zadržava sliku.
+- Stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), pa dva istovremena upload-a ne ostavljaju fajl bez zapisa. Brisanje starog fajla nikad ne obara zahtev: greška se upiše u log, a najgore što ostaje je višak fajla.
+- Za sada se slike čuvaju lokalno (`backend/uploads/`, u Docker-u volume) i servira ih backend sa dugim keširanjem (ključ nikad ne dobija novi sadržaj). Lokalni disk radi dok sve instance backend-a dele isti folder; za deploy (besplatni Render nema trajni disk) prelazi se na Cloudinary. Koraci su u CONTRIBUTING.md, odeljak „Slike“.
+- `ImageError` i prevelik zahtev se vraćaju kao JSON u svim blueprint-ima (`400` / `413`, `fields.image`), pa profili, ulovi i komentari ne pišu svoje handlere.

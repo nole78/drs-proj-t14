@@ -16,8 +16,8 @@ def _auth_error(error: AuthError):
 
 @auth_bp.post("/register")
 def register():
-    user = register_user(request.get_json(silent=True))
-    return {"data": UserDTO.from_user(user)}, 201
+    token,user = register_user(request.get_json(silent=True))
+    return {"data": {"access_token": token, "user": UserDTO.from_user(user)}}, 201
 
 @auth_bp.post("/login")
 def login():
