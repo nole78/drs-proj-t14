@@ -4,3 +4,4 @@ from dtos.health_dto import HealthDTO, ServiceStatusDTO
 from dtos.fish_dto import FishDTO
 from dtos.badge_dto import BadgeDTO
 from dtos.location_dto import LocationDTO, LocationSummaryDTO, LocationAuthorDTO
+from dtos.register_request_dto import RegisterRequestDTO
