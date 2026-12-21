@@ -21,6 +21,16 @@ class AuthError(Exception):
         self.fields = fields
         self.retry_after = retry_after
 
+def _is_storable_text(value: str) -> bool:
+    """False for text PostgreSQL and UTF-8 can't handle: the NUL character and lone surrogates."""
+    if "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
 def _find_by_email(email) -> User | None:
     return db.session.scalar(db.select(User).where(func.lower(User.email) == email))
 
@@ -68,8 +78,8 @@ def login_user(data) -> tuple[str, User]:
     email, password = data.get("email"), data.get("password")
     if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
         raise AuthError("Email and password are required", 400)
-    if "\x00" in email or "\x00" in password:
-        raise AuthError("Invalid email or password", 401)
+    if not _is_storable_text(email) or not _is_storable_text(password):
+        raise AuthError("Must not contain nul character or invalid unicode", 400)
     email = email.strip().lower()
 
     max_attempts = current_app.config["LOGIN_MAX_ATTEMPTS"]
