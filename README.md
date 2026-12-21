@@ -147,6 +147,8 @@ Testovi:
 uv run pytest
 ```
 
+Testovi koriste zasebnu bazu iz `TEST_DATABASE_URL` u `backend/.env` (vidi `backend/.env.example`), nikad razvojnu. Ime te baze mora da se završava sa `_test`, inače se testovi ne pokreću (testovi brišu celu njenu šemu). Baza se pravi sama ako ne postoji, šema se na početku svakog pokretanja pravi iz migracija, a tabele se prazne pre svakog testa (`backend/tests/conftest.py`).
+
 #### Dodatne biblioteke
 
 Ove biblioteke još nisu dodate. Dodaj ih tek kada ti zatrebaju, iz `backend/`, sa `uv add <paket>`, i commit-uj `pyproject.toml` i `uv.lock`.
