@@ -4,9 +4,11 @@ All of them write through db.session and commit, so they need the app context th
 conftest.clean_database opens for every test.
 """
 from datetime import date
+from io import BytesIO
 from itertools import count
 
 from flask_jwt_extended import create_access_token
+from PIL import Image
 
 from models import (Badge, Difficulty, Fish, FishingLocation, LocationFavorite, LocationRating, Season,
                     TimeOfDay, User, UserRole, WaterType)
@@ -86,3 +88,16 @@ def location_payload(fish_ids: list[int], **overrides) -> dict:
         "badge_ids": [],
     }
     return payload | overrides
+
+
+def make_image(format: str = "JPEG", size: tuple[int, int] = (800, 600), mode: str = "RGB",
+               color="steelblue", **save_options) -> bytes:
+    """Image file bytes made in memory, as a browser would upload them."""
+    output = BytesIO()
+    Image.new(mode, size, color).save(output, format, **save_options)
+    return output.getvalue()
+
+
+def upload(data: bytes, filename: str = "photo.jpg") -> dict:
+    """Multipart body for the test client: client.put(url, data=upload(...))."""
+    return {"image": (BytesIO(data), filename)}

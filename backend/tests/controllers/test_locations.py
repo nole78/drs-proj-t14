@@ -520,3 +520,195 @@ def test_create_with_nul_character_or_huge_id_is_rejected(client):
 
     assert response.status_code == 400
     assert {"name", "fish_ids"} <= set(response.get_json()["fields"])
+
+
+# --- PUT/DELETE /api/locations/<id>/image --------------------------------------------
+# The image is optional (like a map place without a photo) and sent as a separate multipart
+# request after the JSON create; only the owner can set or remove it.
+
+from persistence import LocalImageStorage  # noqa: E402
+from tests.helpers.factories import make_image, upload  # noqa: E402
+
+
+def stored_files(upload_dir) -> list:
+    return sorted(upload_dir.rglob("*.webp")) if upload_dir.exists() else []
+
+
+def test_location_without_image_has_no_image_url(client):
+    assert client.get(f"/api/locations/{make_location().id}").get_json()["data"]["image_url"] is None
+
+
+def test_owner_uploads_image_and_detail_shows_a_working_url(client, upload_dir):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+
+    response = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                          data=upload(make_image()))
+
+    assert response.status_code == 200
+    url = response.get_json()["data"]["image_url"]
+    assert url.startswith("http://localhost:5000/api/images/locations/") and url.endswith(".webp")
+    assert client.get(f"/api/locations/{location.id}").get_json()["data"]["image_url"] == url
+    assert client.get(url.removeprefix("http://localhost:5000")).status_code == 200
+    assert len(stored_files(upload_dir)) == 1
+
+
+def test_replacing_the_image_deletes_the_old_file(client, upload_dir):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    first = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                       data=upload(make_image())).get_json()["data"]["image_url"]
+
+    second = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                        data=upload(make_image("PNG"), "new.png")).get_json()["data"]["image_url"]
+
+    assert second != first
+    assert [path.name for path in stored_files(upload_dir)] == [second.rsplit("/", 1)[1]]
+
+
+def test_owner_removes_the_image(client, upload_dir):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    client.put(f"/api/locations/{location.id}/image", headers=auth_header(author), data=upload(make_image()))
+
+    response = client.delete(f"/api/locations/{location.id}/image", headers=auth_header(author))
+
+    assert response.status_code == 204
+    assert client.get(f"/api/locations/{location.id}").get_json()["data"]["image_url"] is None
+    assert stored_files(upload_dir) == []
+
+
+def test_removing_when_there_is_no_image_is_fine(client):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+
+    assert client.delete(f"/api/locations/{location.id}/image", headers=auth_header(author)).status_code == 204
+
+
+def test_editing_the_location_keeps_its_image(client):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    fish = make_fish("Šaran")[0]
+    url = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                     data=upload(make_image())).get_json()["data"]["image_url"]
+
+    response = client.put(f"/api/locations/{location.id}", headers=auth_header(author),
+                          json=location_payload([fish.id], name="Novo ime"))
+
+    assert response.get_json()["data"]["image_url"] == url
+
+
+def test_deleting_the_location_keeps_the_image_file(client, upload_dir):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    client.put(f"/api/locations/{location.id}/image", headers=auth_header(author), data=upload(make_image()))
+
+    client.delete(f"/api/locations/{location.id}", headers=auth_header(author))
+
+    assert len(stored_files(upload_dir)) == 1
+
+
+def test_image_upload_requires_login(client):
+    location = make_location(make_user(UserRole.AUTHOR))
+
+    assert client.put(f"/api/locations/{location.id}/image", data=upload(make_image())).status_code == 401
+    assert client.delete(f"/api/locations/{location.id}/image").status_code == 401
+
+
+@pytest.mark.parametrize("role", [UserRole.AUTHOR, UserRole.FISHERMAN, UserRole.ADMIN])
+def test_only_the_owner_can_set_or_remove_the_image(client, upload_dir, role):
+    owner = make_user(UserRole.AUTHOR)
+    location = make_location(owner)
+    client.put(f"/api/locations/{location.id}/image", headers=auth_header(owner), data=upload(make_image()))
+    stranger = auth_header(make_user(role))
+
+    assert client.put(f"/api/locations/{location.id}/image", headers=stranger,
+                      data=upload(make_image())).status_code == 403
+    assert client.delete(f"/api/locations/{location.id}/image", headers=stranger).status_code == 403
+    assert len(stored_files(upload_dir)) == 1
+
+
+def test_image_of_missing_or_deleted_location_is_404(client, upload_dir):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    client.delete(f"/api/locations/{location.id}", headers=auth_header(author))
+
+    for location_id in (location.id, 999999):
+        assert client.put(f"/api/locations/{location_id}/image", headers=auth_header(author),
+                          data=upload(make_image())).status_code == 404
+    assert stored_files(upload_dir) == []
+
+
+@pytest.mark.parametrize("data", [
+    {},                                              # no file field
+    upload(b"just text", "photo.jpg"),               # not an image
+    upload(make_image("GIF"), "photo.gif"),          # format not allowed
+])
+def test_bad_upload_is_rejected_with_an_image_field_error(client, upload_dir, data):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+
+    response = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author), data=data)
+
+    assert response.status_code == 400
+    assert "image" in response.get_json()["fields"]
+    assert stored_files(upload_dir) == []
+
+
+def test_too_large_upload_is_rejected_with_413(client, app, monkeypatch):
+    monkeypatch.setitem(app.config, "MAX_CONTENT_LENGTH", 10_000)
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+
+    response = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                          data=upload(b"x" * 20_000))
+
+    assert response.status_code == 413
+    assert "image" in response.get_json()["fields"]
+
+
+def test_too_large_json_body_is_not_reported_as_an_image_error(client, app, monkeypatch):
+    # The 413 handler is app-wide; only a file upload should mention the image field
+    monkeypatch.setitem(app.config, "MAX_CONTENT_LENGTH", 10_000)
+    author = make_user(UserRole.AUTHOR)
+
+    response = client.post("/api/locations", headers=auth_header(author),
+                           json=location_payload([1], gear_and_baits="x" * 20_000))
+
+    assert response.status_code == 413
+    assert "fields" not in response.get_json()
+
+
+def test_replacing_the_image_succeeds_even_if_the_old_file_cannot_be_deleted(client, upload_dir, monkeypatch):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    client.put(f"/api/locations/{location.id}/image", headers=auth_header(author), data=upload(make_image()))
+
+    def failing_delete(self, key):
+        raise PermissionError("read-only disk")
+    monkeypatch.setattr(LocalImageStorage, "delete", failing_delete)
+
+    replaced = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                          data=upload(make_image()))
+    removed = client.delete(f"/api/locations/{location.id}/image", headers=auth_header(author))
+
+    assert replaced.status_code == 200 and removed.status_code == 204
+    assert client.get(f"/api/locations/{location.id}").get_json()["data"]["image_url"] is None
+
+
+def test_failed_save_keeps_the_old_image_and_leaves_no_new_file(client, upload_dir, monkeypatch):
+    author = make_user(UserRole.AUTHOR)
+    location = make_location(author)
+    url = client.put(f"/api/locations/{location.id}/image", headers=auth_header(author),
+                     data=upload(make_image())).get_json()["data"]["image_url"]
+
+    def failing_commit():
+        raise RuntimeError("database went away")
+    # context(): undoes only this patch on exit (monkeypatch.undo() would also undo upload_dir)
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError):
+        patch.setattr(db.session, "commit", failing_commit)
+        client.put(f"/api/locations/{location.id}/image", headers=auth_header(author), data=upload(make_image()))
+
+    assert [path.name for path in stored_files(upload_dir)] == [url.rsplit("/", 1)[1]]
+    db.session.expire_all()
+    assert client.get(f"/api/locations/{location.id}").get_json()["data"]["image_url"] == url
