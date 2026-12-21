@@ -1,4 +1,5 @@
 from models.user import User, UserRole, Gender
+from sqlalchemy import func
 from persistence import db
 from werkzeug.security import generate_password_hash
 from datetime import date
@@ -32,7 +33,13 @@ def seed():
                   password_hash=generate_password_hash("author1234"))
 
     # Adding seed users to database
-    db.session.add(admin)
-    db.session.add(fisherman)
-    db.session.add(author)
+    # Rerun-safe: users whose email already exists are skipped, so `seed` can run again
+    # on a database that was seeded before (and still add the other seeds)
+    added = 0
+    for user in (admin, fisherman, author):
+        exists = db.session.scalar(db.select(User.id).where(func.lower(User.email) == user.email))
+        if not exists:
+            db.session.add(user)
+            added += 1
     db.session.commit()
+    print(f"[seed] users: {added} added")

@@ -127,4 +127,5 @@ Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, 
 `seed` pored tri test korisnika dodaje još pet autora i pet ribolovaca, fiksnu listu riba i oznaka, dvadesetak stvarnih lokacija i nasumične ocene i omiljene.
 
 - Ocene i omiljene se prave sa fiksnim `random.Random(42)`, pa svi u timu dobijaju iste podatke.
-- Novi seed-ovi preskaču ono što već postoji (po email-u, imenu ribe, kodu oznake; lokacije samo u praznu tabelu), pa mogu da se pokrenu više puta. `seed_users` to još uvek ne radi.
+- Svi seed-ovi, uključujući `seed_users`, preskaču ono što već postoji (po email-u, imenu ribe, kodu oznake; lokacije samo u praznu tabelu), pa `seed` može da se pokrene više puta i na bazi koja je već seed-ovana.
+- Za potpuno čistu bazu koristi se `docker compose down -v` i `docker compose up -d` (**briše sve podatke**), pa `db upgrade` i `seed`. `db downgrade base` ne služi za to: `downgrade` migracije za šljunčaru namerno puca dok postoje lokacije tog tipa, a seed ih dodaje.
