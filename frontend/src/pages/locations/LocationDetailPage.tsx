@@ -58,7 +58,7 @@ function LocationDetail({ location }: { location: LocationDTO }) {
         {location.image_url ? (
           <img src={location.image_url} alt={location.name} className="h-64 w-full object-cover sm:h-96" />
         ) : (
-          <div className="grid h-48 place-items-center text-brand-300 sm:h-64">
+          <div className="flex h-56 justify-center pt-8 text-brand-300 sm:h-64 sm:pt-12">
             <Icon name="fish" size={64} />
           </div>
         )}
