@@ -88,3 +88,44 @@ Access token koji izdaje backend (flask-jwt-extended) ima sledeća polja. Tip na
 Posledice:
 - Klijent ulogu iz tokena koristi samo za prikaz i preusmeravanje (`ProtectedRoute`). Backend ulogu proverava sam na svakoj zaštićenoj ruti.
 - Uloga u tokenu može da zastari: kad administrator odobri zahtev za autora, stari token i dalje kaže `fisherman` dok se korisnik ponovo ne prijavi. Ako to bude smetalo, dodaje se ruta koja izdaje novi token ili vraća trenutnog korisnika (`/api/auth/me`).
+
+## 2026-12-21 — Logičko brisanje lokacija (`deleted_at`)
+Brisanje lokacije postavlja `fishing_locations.deleted_at` na trenutno vreme, umesto da obriše red. `NULL` znači da je lokacija aktivna.
+
+- Na lokaciju su vezani podaci drugih korisnika (ocene, omiljene, ulovi, komentari). Pravo brisanje bi ih obrisalo preko `CASCADE`, iako ih ti korisnici nisu brisali.
+- Za korisnike je logičko brisanje odbačeno (vidi 2026-12-15), jer bi email ostao zauzet. Lokacija nema jedinstvenih polja, pa tog problema nema.
+- Vreme umesto `bool` kolone: isti trošak, a zna se kada je obrisana i lako se vraća (`deleted_at = NULL`).
+- Svaki upit mora da preskoči obrisane lokacije: mapa, lista, popularne lokacije, profil autora (broj i lista lokacija), prosečne ocene, top autori i PDF izveštaj. Obrisana lokacija se ponaša kao da ne postoji: detalji, izmena, ocena i omiljene vraćaju `404`.
+- Šta se prikazuje u dnevniku ulova za ulov na obrisanoj lokaciji odlučuje vlasnik dnevnika ulova.
+
+## 2026-12-21 — Sezona i doba dana kao nizovi enuma
+`recommended_seasons` i `recommended_times_of_day` su Postgres nizovi postojećih enum tipova (`season[]`, `timeofday[]`), jer lokacija često ima više dobrih sezona (npr. proleće i jesen).
+
+- Bar jedna vrednost je obavezna (`CHECK cardinality(...) >= 1`).
+- Za filtriranje se koristi `.contains([Season.AUTUMN])` (Postgres `@>`); `.any()` je u SQLAlchemy 2.1 zastareo.
+- `downgrade` migracije zadržava samo prvi element niza.
+- Novi član enuma (`WaterType.GRAVEL_PIT`) traži ručno pisanu migraciju (`ALTER TYPE ... ADD VALUE`) van transakcije (`autocommit_block`); `downgrade` pravi tip ponovo bez te vrednosti i namerno puca ako je neka lokacija koristi.
+
+## 2026-12-21 — `code` za oznake (badges)
+Tabela `badges` ima kolonu `code` (`night_fishing`, `free`, `kid_friendly`, `permit_required`, ...): jedinstvenu, malim slovima sa donjom crtom, i nikad je ne prikazujemo korisniku.
+
+- Klijent po njoj bira ikonicu, a filter je čitljiv (`?badge=night_fishing`).
+- `id` zavisi od redosleda upisa i razlikuje se između baza; `name` je tekst za prikaz i sme da se menja.
+- Ime je za ljude, kod je za kod.
+
+## 2026-12-21 — Ocene i omiljene lokacije
+Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, a ne obične vezne tabele.
+
+- Složeni primarni ključ garantuje jednu ocenu, odnosno jedno označavanje omiljene, po korisniku i lokaciji. Upis ide kao Postgres upsert (`INSERT ... ON CONFLICT`), pa ni dva istovremena zahteva ne prave duplikat.
+- Redosled kolona u ključu prati najčešći upit, jer indeks pomaže samo upitima koji filtriraju po njegovim levim kolonama: kod ocena je `(location_id, user_id)` (prosek po lokaciji), a kod omiljenih `(user_id, location_id)` (moje omiljene). Druga kolona ima zaseban indeks.
+- Omiljene nisu `relationship(secondary=...)` na korisniku, jer bi takva lista sadržala i obrisane lokacije. Svako čitanje je eksplicitan upit koji ih preskače.
+- Prosečna ocena i broj ocena se računaju upitom (`AVG`, `COUNT`), ne čuvaju se kao kolone na lokaciji. Jedan izvor istine; brzinu za listu popularnih lokacija daje Redis keš.
+- Pravilo da autor ne ocenjuje svoju lokaciju zavisi od druge tabele, pa ga proverava servis, ne baza.
+- Brisanje korisnika briše i njegove ocene i omiljene (`ON DELETE CASCADE`).
+
+## 2026-12-21 — Demo podaci u seed-u
+`seed` pored tri test korisnika dodaje još pet autora i pet ribolovaca, fiksnu listu riba i oznaka, dvadesetak stvarnih lokacija i nasumične ocene i omiljene.
+
+- Ocene i omiljene se prave sa fiksnim `random.Random(42)`, pa svi u timu dobijaju iste podatke.
+- Svi seed-ovi, uključujući `seed_users`, preskaču ono što već postoji (po email-u, imenu ribe, kodu oznake; lokacije samo u praznu tabelu), pa `seed` može da se pokrene više puta i na bazi koja je već seed-ovana.
+- Za potpuno čistu bazu koristi se `docker compose down -v` i `docker compose up -d` (**briše sve podatke**), pa `db upgrade` i `seed`. `db downgrade base` ne služi za to: `downgrade` migracije za šljunčaru namerno puca dok postoje lokacije tog tipa, a seed ih dodaje.
