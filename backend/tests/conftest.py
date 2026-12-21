@@ -85,6 +85,14 @@ def clean_database(app):
         yield
 
 
+@pytest.fixture(autouse=True)
+def upload_dir(app, tmp_path, monkeypatch):
+    """Every test stores images in its own temporary folder, never in backend/uploads."""
+    directory = tmp_path / "uploads"
+    monkeypatch.setitem(app.config, "UPLOAD_DIR", str(directory))
+    return directory
+
+
 @pytest.fixture
 def client(app):
     return app.test_client()

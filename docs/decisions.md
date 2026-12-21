@@ -151,3 +151,15 @@ Svaki upit nad lokacijama počinje od `active_locations()` iz `services/location
 - Kreira samo uloga autor. Izmenu i brisanje proverava vlasništvo, ne uloga: autor kome je uloga oduzeta i dalje može da ispravi ili obriše ono što je objavio. Administrator ne briše tuđe lokacije, jer specifikacija to pravo daje samo autoru lokacije.
 - Redosled provera: `404` (ne postoji ili je obrisana), pa `403` (nije vlasnik), pa `400` (neispravni podaci), da neko ko nije vlasnik ne dobije detalje validacije.
 - Validacija oblika podataka (`services/location_validation.py`) ne pristupa bazi; da li poslati id-jevi riba i oznaka postoje proverava servis i vraća grešku u istom obliku (`fields`).
+
+## 2026-12-21 — Slike: ključ u bazi, obrada pri upload-u, lokalno pa Cloudinary
+Dopunjuje „Slike van baze“ (2026-12-15). Baza u `image_path` čuva samo ključ (`locations/<uuid>.webp`), nikad URL; URL se pravi iz ključa (`IMAGE_BASE_URL` + ključ). Prelazak na drugo skladište (Cloudinary) tako ne menja nijedan red u bazi.
+
+- Ključ je uuid, a ne heš sadržaja: dva zapisa sa istom fotografijom dobijaju dva fajla, pa brisanje jednog nikad ne kvari drugi.
+- Svaka slika se pri upload-u obrađuje (Pillow): prihvataju se samo JPEG, PNG i WebP po sadržaju fajla, primenjuje se rotacija sa telefona, smanjuje se na najviše 1600 px i čuva kao WebP. Svi metapodaci se brišu, i GPS koordinate, jer bi fotografija tajnog mesta za pecanje inače otkrivala tačnu lokaciju. Najviše 10 MB po zahtevu i 40 megapiksela po slici (zaštita od „decompression bomb“ fajlova).
+- Slika se šalje zasebnim multipart zahtevom posle kreiranja (`PUT /api/locations/<id>/image`, `DELETE` za uklanjanje), pa JSON forma i njena validacija ostaju iste.
+- Slika lokacije nije obavezna, ni u API-ju ni u formi (kao mesto na mapi bez fotografije); bez slike se prikazuje zamenska slika.
+- Zamena slike: novi fajl, pa commit, pa brisanje starog. Ako commit ne uspe, novi fajl se briše, a stara slika ostaje. Logički obrisana lokacija zadržava sliku.
+- Stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), pa dva istovremena upload-a ne ostavljaju fajl bez zapisa. Brisanje starog fajla nikad ne obara zahtev: greška se upiše u log, a najgore što ostaje je višak fajla.
+- Za sada se slike čuvaju lokalno (`backend/uploads/`, u Docker-u volume) i servira ih backend sa dugim keširanjem (ključ nikad ne dobija novi sadržaj). Lokalni disk radi dok sve instance backend-a dele isti folder; za deploy (besplatni Render nema trajni disk) prelazi se na Cloudinary. Koraci su u CONTRIBUTING.md, odeljak „Slike“.
+- `ImageError` i prevelik zahtev se vraćaju kao JSON u svim blueprint-ima (`400` / `413`, `fields.image`), pa profili, ulovi i komentari ne pišu svoje handlere.

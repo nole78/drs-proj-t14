@@ -6,6 +6,7 @@ from sqlalchemy.orm import joinedload, load_only
 from models import (Badge, Fish, FishingLocation, LocationFavorite, LocationRating, User,
                     location_badges, location_target_fish)
 from persistence import contains_text, db, serbian_order
+from services.images import delete_image, save_image
 from services.location_validation import ID_MAX, parse_location_filters, validate_location
 
 # The map never pages: it asks for the visible area. Past this many results the client
@@ -204,4 +205,46 @@ def delete_location(user: User, location_id: int) -> None:
     # Soft delete: the row stays, so ratings, catches and comments tied to it survive
     location.deleted_at = func.now()
     db.session.commit()
+    _on_locations_changed()
+    # The image stays with the row (a deleted location can be restored)
+
+
+def _lock_image_path(location: FishingLocation) -> str | None:
+    """Re-reads the row with SELECT ... FOR UPDATE and returns its current image key.
+
+    Two uploads at once would otherwise both read the same old key: both delete it, the second
+    commit wins, and the first upload's new file stays on disk with nothing pointing to it.
+    With the lock the second request waits here until the first commits, then reads the first
+    one's key as its "old" one and deletes that. The lock ends at commit or rollback."""
+    db.session.refresh(location, ["image_path"], with_for_update=True)
+    return location.image_path
+
+
+def set_location_image(user: User, location_id: int, file) -> LocationDetails:
+    """Uploads or replaces the location's image (owner only)."""
+    location = _get_owned(user, location_id)
+    # The slow part (decoding, resizing, writing the file) runs before the row is locked
+    new_key = save_image(file, "locations")
+    old_key = _lock_image_path(location)
+    location.image_path = new_key
+    # Order: save new file -> commit -> delete old file. If the commit fails the new file is
+    # removed and the old image is untouched; nothing points at a missing file.
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_image(new_key)
+        raise
+    delete_image(old_key)
+    _on_locations_changed()
+    return get_location(location_id)
+
+
+def remove_location_image(user: User, location_id: int) -> None:
+    """Removes the location's image (owner only); no image is not an error."""
+    location = _get_owned(user, location_id)
+    old_key = _lock_image_path(location)
+    location.image_path = None
+    db.session.commit()
+    delete_image(old_key)
     _on_locations_changed()
