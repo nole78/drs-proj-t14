@@ -5,13 +5,20 @@ from sqlalchemy.orm import joinedload, load_only
 
 from models import (Badge, Fish, FishingLocation, LocationFavorite, LocationRating, User,
                     location_badges, location_target_fish)
-from persistence import contains_text, db, serbian_order
+from persistence import cache_delete, contains_text, db, serbian_order
 from services.images import delete_image, save_image
 from services.location_validation import ID_MAX, parse_location_filters, validate_location
 
 # The map never pages: it asks for the visible area. Past this many results the client
 # gets truncated=True and tells the user to zoom in or narrow the search.
 LIST_LIMIT = 500
+
+# Cached result built from locations, ratings and favorites (services/popular_locations.py)
+POPULAR_LOCATIONS_KEY = "locations:popular"
+
+# Columns a summary card shows (map list, favorites, popular). Lists skip the long texts.
+SUMMARY_FIELDS = (FishingLocation.id, FishingLocation.name, FishingLocation.latitude,
+                  FishingLocation.longitude, FishingLocation.water_type, FishingLocation.difficulty)
 
 
 class LocationError(Exception):
@@ -55,11 +62,14 @@ def active_locations() -> Select:
 
 def on_locations_changed() -> None:
     """Runs after every change that can move a location in the popular list: create, update,
-    delete, a rating or a favorite (location_ratings.py and location_favorites.py call it too). Phase 6: clear the popular-locations cache here
-    (spec: invalidate on location changes, a new rating and a change in favorite count)."""
+    delete, image, a rating or a favorite (location_ratings.py and location_favorites.py call it
+    too), always after the commit. Clears the cached popular list, so the next read recomputes it
+    (spec: invalidate on location changes, a new rating and a change in favorite count).
+    Never raises: if Redis is down the change still succeeds and the cache expires with its TTL."""
+    cache_delete(POPULAR_LOCATIONS_KEY)
 
 
-def _rounded(average) -> float | None:
+def rounded_average(average) -> float | None:
     # Postgres avg() returns NUMERIC (Python Decimal), which Flask would send as a string
     return round(float(average), 2) if average is not None else None
 
@@ -105,15 +115,12 @@ def summary_query() -> Select:
     return (active_locations()
             .outerjoin(ratings, ratings.c.location_id == FishingLocation.id)
             .add_columns(ratings.c.avg_rating, func.coalesce(ratings.c.rating_count, 0))
-            # Markers need few columns; skip loading long texts for hundreds of rows
-            .options(load_only(FishingLocation.id, FishingLocation.name, FishingLocation.latitude,
-                               FishingLocation.longitude, FishingLocation.water_type,
-                               FishingLocation.difficulty)))
+            .options(load_only(*SUMMARY_FIELDS)))
 
 
 def load_summaries(query: Select) -> list[LocationSummary]:
     rows = db.session.execute(query).all()
-    return [LocationSummary(location, _rounded(average), count) for location, average, count in rows]
+    return [LocationSummary(location, rounded_average(average), count) for location, average, count in rows]
 
 
 def list_locations(args) -> tuple[list[LocationSummary], bool]:
@@ -185,7 +192,7 @@ def get_location(location_id: int, viewer: User | None = None) -> LocationDetail
             .exists())).one()
 
     return LocationDetails(location, list(target_fish), list(badges),
-                           _rounded(average), rating_count, favorite_count, my_rating, is_favorite)
+                           rounded_average(average), rating_count, favorite_count, my_rating, is_favorite)
 
 
 def _validated(data) -> tuple[dict, list[Fish], list[Badge]]:

@@ -44,6 +44,32 @@ class LocationSummaryDTO:
 
 
 @dataclass
+class PopularLocationDTO:
+    """One entry of the popular list (GET /api/locations/popular): a summary card plus favorites."""
+    id: int
+    name: str
+    latitude: float
+    longitude: float
+    water_type: str
+    difficulty: str
+    avg_rating: float
+    rating_count: int
+    favorite_count: int
+
+    @classmethod
+    def from_row(cls, location, avg_rating: float, rating_count: int, favorite_count: int) -> "PopularLocationDTO":
+        return cls(id=location.id,
+                   name=location.name,
+                   latitude=location.latitude,
+                   longitude=location.longitude,
+                   water_type=location.water_type.value,
+                   difficulty=location.difficulty.value,
+                   avg_rating=avg_rating,
+                   rating_count=rating_count,
+                   favorite_count=favorite_count)
+
+
+@dataclass
 class LocationDTO:
     """Detail page (GET /api/locations/<id>, also returned by create and update)."""
     id: int

@@ -4,8 +4,11 @@ Tests run against a separate Postgres database (TEST_DATABASE_URL), never the de
 - the database is created automatically if it doesn't exist,
 - at the start of every test run the schema is dropped and rebuilt with the real migrations,
 - before every test all tables are emptied, so tests don't depend on each other or on their order.
+
+Redis is never the dev Redis either: every test gets its own empty fakeredis (see fake_redis).
 """
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -91,6 +94,24 @@ def upload_dir(app, tmp_path, monkeypatch):
     directory = tmp_path / "uploads"
     monkeypatch.setitem(app.config, "UPLOAD_DIR", str(directory))
     return directory
+
+
+@pytest.fixture(autouse=True)
+def fake_redis(app, monkeypatch):
+    """Every test gets its own empty in-memory Redis (fakeredis), never the dev Redis.
+
+    Modules hold their own reference to the client (`from persistence import redis_client`), so
+    replacing it in persistence alone would not reach them: it is replaced in every loaded module
+    that holds the real client (auth, health, cache, and any module added later).
+    """
+    import fakeredis
+    from persistence.redis_client import redis_client as real_client
+
+    fake = fakeredis.FakeRedis(decode_responses=True)
+    for module in list(sys.modules.values()):
+        if getattr(module, "redis_client", None) is real_client:
+            monkeypatch.setattr(module, "redis_client", fake)
+    return fake
 
 
 @pytest.fixture

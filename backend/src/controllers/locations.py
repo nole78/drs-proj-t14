@@ -5,7 +5,7 @@ from dtos import LocationDTO, LocationSummaryDTO
 from middlewares import role_required
 from models import UserRole
 from services import (LocationError, create_location, delete_location, get_location, list_locations,
-                      remove_location_image, set_location_image, update_location)
+                      list_popular_locations, remove_location_image, set_location_image, update_location)
 
 locations_bp = Blueprint("locations", __name__, url_prefix="/api/locations")
 
@@ -27,6 +27,13 @@ def list_all():
     # truncated sits inside data: the frontend httpClient only returns the data field
     return {"data": {"items": [LocationSummaryDTO.from_summary(summary) for summary in summaries],
                      "truncated": truncated}}
+
+
+# Public like the map: one list for everyone, so one cache key. <int:location_id> never matches
+# "popular", so the two routes cannot collide
+@locations_bp.get("/popular")
+def popular():
+    return {"data": list_popular_locations()}
 
 
 @locations_bp.get("/<int:location_id>")

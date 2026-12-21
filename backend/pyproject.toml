@@ -22,5 +22,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "fakeredis>=2.42.0",
     "pytest>=9.2.0",
 ]
