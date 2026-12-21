@@ -163,3 +163,39 @@ Dopunjuje „Slike van baze“ (2026-12-15). Baza u `image_path` čuva samo klju
 - Stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), pa dva istovremena upload-a ne ostavljaju fajl bez zapisa. Brisanje starog fajla nikad ne obara zahtev: greška se upiše u log, a najgore što ostaje je višak fajla.
 - Za sada se slike čuvaju lokalno (`backend/uploads/`, u Docker-u volume) i servira ih backend sa dugim keširanjem (ključ nikad ne dobija novi sadržaj). Lokalni disk radi dok sve instance backend-a dele isti folder; za deploy (besplatni Render nema trajni disk) prelazi se na Cloudinary. Koraci su u CONTRIBUTING.md, odeljak „Slike“.
 - `ImageError` i prevelik zahtev se vraćaju kao JSON u svim blueprint-ima (`400` / `413`, `fields.image`), pa profili, ulovi i komentari ne pišu svoje handlere.
+
+## 2026-12-21 — WebSocket: sobe i događaji
+Obaveštenja u realnom vremenu idu preko Socket.IO (`flask-socketio` na backendu, `socket.io-client` na frontendu). Prvo se koriste za zahteve za ulogu autora, a ista infrastruktura služi i za obaveštenja pratiocima o novom ulovu.
+
+**Konekcija**
+- Klijent šalje access token u `auth`: `io(API_URL, { auth: { token } })`. Na `connect` (`controllers/socket_events.py`) token se proverava kao na REST rutama (`get_user_from_token`): bez tokena, sa neispravnim, isteklim ili opozvanim tokenom, i za obrisanog korisnika, veza se odbija.
+- Token se proverava samo pri povezivanju. Kad istekne ili se korisnik odjavi, otvorena veza ostaje dok je klijent ne zatvori, pa je frontend zatvara pri odjavi i pri promeni tokena.
+
+**Sobe**
+
+| Soba | Ko ulazi | Za šta |
+|---|---|---|
+| `user:<id>` | svaki prijavljeni korisnik (svi njegovi tabovi) | obaveštenja samo za tog korisnika |
+| `admins` | administratori | novi i obrađeni zahtevi za ulogu autora |
+
+Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent ne bira sobe, nego ih određuje server iz tokena, pa niko ne može da sluša tuđa obaveštenja.
+
+**Događaji**
+
+| Događaj | Kome | Kada |
+|---|---|---|
+| `verification_request:created` | `admins` | ribolovac je poslao zahtev |
+| `verification_request:reviewed` | `admins` i `user:<id>` podnosioca | administrator je odobrio ili odbio zahtev |
+
+- Ime događaja je `<resurs>:<šta se desilo>`, u prošlom vremenu, jer javlja nešto što se već desilo.
+- Payload je isti DTO koji vraća REST ruta (`VerificationRequestDTO`, preko `asdict`), pa frontend nema poseban tip za događaje.
+- Događaj se šalje tek posle uspešnog `commit`-a, da klijent nikad ne dobije obaveštenje o nečemu što nije sačuvano.
+- Frontend na događaj, i posle ponovnog povezivanja, poziva `invalidateQueries` za zahteve, umesto da sam menja keš. Podaci tako uvek dolaze sa servera, a događaj propušten dok veza nije radila ne pravi razliku.
+
+**`async_mode = "threading"`**
+- Radi sa običnim Flask kodom, SQLAlchemy-jem i `threading` nitima (health servis) bez monkey patching-a, koji traže `eventlet` i `gevent`. WebSocket transport daje `simple-websocket`.
+- Backend se pokreće kroz `socketio.run(app)` (`run()` u `app.py`), a ne `app.run()`. Ispod je Werkzeug server, koji nije za produkciju: bez terminala (npr. u Docker-u) `socketio.run` odbija da se pokrene bez `allow_unsafe_werkzeug=True`, pa se server za deploy bira posebno.
+
+**Redis kao message queue**
+- `SOCKETIO_MESSAGE_QUEUE` je `REDIS_URL`: događaji idu kroz Redis, pa emit radi i kad backend ima više procesa, i iz zasebnog procesa koji nije web server (npr. worker). Bez queue-a bi događaj stigao samo do klijenata povezanih na isti proces.
+- Testovi rade bez queue-a (`SOCKETIO_MESSAGE_QUEUE = None` u `tests/conftest.py`), jer `socketio.test_client` ne radi sa njim. Zato je to posebno podešavanje, a ne isti `REDIS_URL`, koji testovi i dalje koriste za crnu listu tokena.

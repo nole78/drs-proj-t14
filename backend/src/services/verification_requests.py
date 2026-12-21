@@ -18,9 +18,9 @@ def _verify_user(user_id) -> User:
     user = db.session.get(User, user_id)
     if user is None:
             raise VerificationError("Korisnik ne postoji", 404)
-        #Check if its a fishermen --> not unathorized
+    
     return user
-def _find_latest_by_user(user_id) -> VerificationRequest:
+def _find_latest_by_user(user_id) -> VerificationRequest | None:
     verification_request = db.session.scalar(
     db.select(VerificationRequest)
     .where(VerificationRequest.requester_id == user_id)
@@ -102,14 +102,8 @@ def deny_request(request_id, reviewer_id, reason) -> VerificationRequest:
     _emit_review(verification_request)
     return verification_request
 
-def me_request(user_id) -> VerificationRequest:
-    user =  _verify_user(user_id)
+def me_request(user_id) -> VerificationRequest | None:
+    _verify_user(user_id)
     verification_request = _find_latest_by_user(user_id)
     return verification_request
     
-
-
-
-
-    
-

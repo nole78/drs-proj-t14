@@ -4,7 +4,6 @@ from flask_jwt_extended import current_user
 from dtos import VerificationRequestDTO
 from middlewares import role_required
 from models.user import UserRole
-from models.verification_request import VerificationStatus
 from services import VerificationError, create_request, list_requests, approve_request, deny_request, me_request
 
 verification_request_bp= Blueprint("verification_request", __name__, url_prefix="/api/verification-requests")
@@ -25,9 +24,9 @@ def create():
 @verification_request_bp.get("")
 @role_required(UserRole.ADMIN)
 def list_out():
-   status = request.args.get("status")
-   verification_requests = list_requests(status)
-   return {"data": [VerificationRequestDTO.from_verification_request(r) for r in verification_requests]}
+    status = request.args.get("status")
+    verification_requests = list_requests(status)
+    return {"data": [VerificationRequestDTO.from_verification_request(r) for r in verification_requests]}
 
 @verification_request_bp.post("/<int:request_id>/approve")
 @role_required(UserRole.ADMIN)
