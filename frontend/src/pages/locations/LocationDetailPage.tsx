@@ -96,7 +96,10 @@ function LocationDetail({ location }: { location: LocationDTO }) {
             <Section title="Oznake">
               <ul className="flex flex-wrap gap-2">
                 {location.badges.map((badge) => (
-                  <li key={badge.id} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-4 pl-1.5 ring-1 ring-ink/10">
+                  <li
+                    key={badge.id}
+                    className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-4 pl-1.5 ring-1 ring-ink/10"
+                  >
                     <BadgeIcon code={badge.code} label={badge.name} decorative size={28} />
                     <span className="text-sm font-semibold" title={badge.description ?? undefined}>
                       {badge.name}
@@ -110,7 +113,9 @@ function LocationDetail({ location }: { location: LocationDTO }) {
           <Section title="Preporuke">
             <dl className="grid gap-3 sm:grid-cols-2">
               <Fact icon="fish" label="Ciljane ribe">
-                {location.target_fish.length > 0 ? location.target_fish.map((fish) => fish.name).join(', ') : 'Nisu navedene'}
+                {location.target_fish.length > 0
+                  ? location.target_fish.map((fish) => fish.name).join(', ')
+                  : 'Nisu navedene'}
               </Fact>
               <Fact icon="star" label="Sezona">
                 {location.recommended_seasons.map((season) => SEASON_LABELS[season]).join(', ')}
@@ -159,7 +164,9 @@ function LocationDetail({ location }: { location: LocationDTO }) {
           <Panel>
             <h2 className="font-bold">Gde se nalazi</h2>
             <LocationPointMap point={location} label={`Mapa: ${location.name}`} className="mt-3 h-56" />
-            <p className="mt-3 text-sm text-muted tabular-nums">{coordinatesLabel(location.latitude, location.longitude)}</p>
+            <p className="mt-3 text-sm text-muted tabular-nums">
+              {coordinatesLabel(location.latitude, location.longitude)}
+            </p>
             <a
               href={`https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`}
               target="_blank"
@@ -182,6 +189,9 @@ function ViewerActions({ location }: { location: LocationDTO }) {
   const removeRating = useRemoveRating(location.id)
   const favorite = useSetFavorite(location.id)
   const error = rate.error ?? removeRating.error ?? favorite.error
+  // A new action starts clean: an earlier failure (say, a rating) mustn't stay on screen after a
+  // later action (say, a favorite) works. Only failed ones are reset, never one still running.
+  const clearErrors = () => [rate, removeRating, favorite].forEach((mutation) => mutation.isError && mutation.reset())
 
   return (
     <Panel>
@@ -189,15 +199,24 @@ function ViewerActions({ location }: { location: LocationDTO }) {
       <div className="mt-2">
         <RatingStars
           value={location.my_rating}
-          onRate={(value) => rate.mutate(value)}
-          onRemove={() => removeRating.mutate()}
+          onRate={(value) => {
+            clearErrors()
+            rate.mutate(value)
+          }}
+          onRemove={() => {
+            clearErrors()
+            removeRating.mutate()
+          }}
           pending={rate.isPending || removeRating.isPending}
         />
       </div>
       <div className="mt-5 border-t border-ink/10 pt-5">
         <FavoriteButton
           isFavorite={location.is_favorite}
-          onChange={(value) => favorite.mutate(value)}
+          onChange={(value) => {
+            clearErrors()
+            favorite.mutate(value)
+          }}
           pending={favorite.isPending}
         />
         <p className="mt-2 text-sm text-muted">U omiljenim: {location.favorite_count}</p>
@@ -253,9 +272,7 @@ function OwnerActions({ location }: { location: LocationDTO }) {
           })
         }
       >
-        <p>
-          „{location.name}” više neće biti na mapi ni u omiljenim. Ocene i ulovi vezani za nju ostaju sačuvani.
-        </p>
+        <p>„{location.name}” više neće biti na mapi ni u omiljenim. Ocene i ulovi vezani za nju ostaju sačuvani.</p>
         {remove.error && (
           <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
             {getErrorMessage(remove.error)}

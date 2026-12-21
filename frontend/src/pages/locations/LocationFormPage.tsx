@@ -1,4 +1,5 @@
-import { Link, useLocation as useRouterLocation, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation as useRouterLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/httpClient'
 import { LocationForm } from '../../components/locations/LocationForm'
 import { Icon } from '../../components/ui/Icon'
@@ -17,8 +18,17 @@ export function LocationFormPage() {
   const validId = Number.isInteger(id) && id > 0
   const location = useLocation(editing && validId ? id : null)
   const { claims } = useSession()
-  // Set after a create whose image upload failed (see LocationForm)
-  const imageError = (useRouterLocation().state as { imageError?: string } | null)?.imageError
+  // Set after a create whose image upload failed (see LocationForm). Kept in this page's state and
+  // cleared from history at once: the browser keeps history state across a reload, so a refresh
+  // would show the error again. The page stays mounted through the replace, so its copy survives
+  // until the form (which first waits for the location to load) picks it up.
+  const routerLocation = useRouterLocation()
+  const navigate = useNavigate()
+  const [imageError] = useState(() => (routerLocation.state as { imageError?: string } | null)?.imageError)
+  const hasHistoryState = routerLocation.state !== null
+  useEffect(() => {
+    if (hasHistoryState) navigate(routerLocation.pathname, { replace: true, state: null })
+  }, [hasHistoryState, navigate, routerLocation.pathname])
 
   if (editing && !validId) return <NotFoundPage />
   if (editing && location.isPending) return <PageLoading />
