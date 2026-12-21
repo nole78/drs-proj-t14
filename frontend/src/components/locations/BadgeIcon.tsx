@@ -5,6 +5,8 @@ export type BadgeIconProps = {
   code: string
   // Shown as the tooltip and read by screen readers (the badge name from GET /api/badges)
   label: string
+  // Next to text that already names the badge (a filter option): hidden from screen readers
+  decorative?: boolean
   size?: number
   className?: string
 }
@@ -79,17 +81,18 @@ const FALLBACK: ReactNode = (
 
 const isKnownCode = (code: string): code is BadgeCode => code in ICONS
 
-export function BadgeIcon({ code, label, size = 24, className = '' }: BadgeIconProps) {
+export function BadgeIcon({ code, label, decorative = false, size = 24, className = '' }: BadgeIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
       width={size}
       height={size}
-      role="img"
-      aria-label={label}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative || undefined}
       className={`shrink-0 ${className}`}
     >
-      <title>{label}</title>
+      {!decorative && <title>{label}</title>}
       {isKnownCode(code) ? ICONS[code] : FALLBACK}
     </svg>
   )
