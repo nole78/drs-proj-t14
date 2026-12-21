@@ -55,11 +55,16 @@ export function RegisterPage() {
     const bind = (field: keyof Form) => ({
         value: form[field],
         error: errors[field],
-        onChange: (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [field]: e.target.value })
+        onChange: (e: ChangeEvent<HTMLInputElement>) => {
+            register.reset()
+            setClientErrors((errors) => ({ ...errors, [field]: undefined }))
+            setForm({ ...form, [field]: e.target.value })
+        }
     })
 
     function handleSubmit(e: SyntheticEvent) {
         e.preventDefault()
+        register.reset()
         const found = validate(form)
         setClientErrors(found)
         if (Object.keys(found).length > 0) return
@@ -83,7 +88,11 @@ export function RegisterPage() {
                     <select
                         className="rounded border border-gray-300 px-3 py-2"
                         value={form.gender}
-                        onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                        onChange={(e) => {
+                            register.reset()
+                            setClientErrors((errors) => ({ ...errors, gender: undefined }))
+                            setForm({ ...form, gender: e.target.value })
+                        }}
                     >
                         <option value="">Izaberite pol:</option>
                         <option value="female">Ženski</option>

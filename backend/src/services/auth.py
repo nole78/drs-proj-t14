@@ -82,8 +82,12 @@ def register_user(data) -> tuple[str, User]:
 
 def _blocked(seconds) -> AuthError:
     minutes = max(1, -(-seconds // 60))
-    return AuthError(f"Previše neuspelih pokušaja prijave. Pokušajte ponovo za {minutes} minuta.",
-                     429, retry_after=seconds)
+    unit = "minut" if minutes == 1 else "minuta"
+    return AuthError(
+        f"Previše neuspelih pokušaja prijave. Pokušajte ponovo za {minutes} {unit}.",
+        429,
+        retry_after=seconds,
+    )
 
 def login_user(data) -> tuple[str, User]:
     data = data if isinstance(data, dict) else {}
