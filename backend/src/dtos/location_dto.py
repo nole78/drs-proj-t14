@@ -65,6 +65,9 @@ class LocationDTO:
     avg_rating: float | None
     rating_count: int
     favorite_count: int
+    # The logged-in viewer's own rating and favorite; null and false without a login
+    my_rating: int | None
+    is_favorite: bool
     created_at: str
 
     @classmethod
@@ -89,4 +92,6 @@ class LocationDTO:
                    avg_rating=details.avg_rating,
                    rating_count=details.rating_count,
                    favorite_count=details.favorite_count,
+                   my_rating=details.my_rating,
+                   is_favorite=details.is_favorite,
                    created_at=location.created_at.isoformat())

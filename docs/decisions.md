@@ -163,3 +163,18 @@ Dopunjuje „Slike van baze“ (2026-12-15). Baza u `image_path` čuva samo klju
 - Stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), pa dva istovremena upload-a ne ostavljaju fajl bez zapisa. Brisanje starog fajla nikad ne obara zahtev: greška se upiše u log, a najgore što ostaje je višak fajla.
 - Za sada se slike čuvaju lokalno (`backend/uploads/`, u Docker-u volume) i servira ih backend sa dugim keširanjem (ključ nikad ne dobija novi sadržaj). Lokalni disk radi dok sve instance backend-a dele isti folder; za deploy (besplatni Render nema trajni disk) prelazi se na Cloudinary. Koraci su u CONTRIBUTING.md, odeljak „Slike“.
 - `ImageError` i prevelik zahtev se vraćaju kao JSON u svim blueprint-ima (`400` / `413`, `fields.image`), pa profili, ulovi i komentari ne pišu svoje handlere.
+
+## 2026-12-21 — Ocene i omiljene lokacije
+Specifikacija: „Ostali korisnici mogu da ocene lokaciju ocenom na skali od jedan do pet, da je dodaju u listu omiljenih“.
+
+- Rute: `PUT` / `DELETE /api/locations/<id>/rating` (telo `{"value": 1..5}`), `PUT` / `DELETE /api/locations/<id>/favorite` i `GET /api/locations/favorites` (moje omiljene). `PUT` i `DELETE` su idempotentni: ponovljen zahtev ostavlja isto stanje, a uklanjanje nečega čega nema nije greška.
+- Ocenjuje svaki prijavljeni korisnik osim autora lokacije (`403`), uključujući druge autore i administratore. Ocena je samo ceo broj od 1 do 5 (ne `4.5`, `"5"` ni `true`). Redosled provera je isti kao kod izmene: `404`, pa `403`, pa `400`.
+- U omiljene može da doda svako, i autor svoju lokaciju (utiče samo na njegovu listu).
+- Jedna ocena i jedna omiljena po korisniku i lokaciji (složeni primarni ključ). Upis je jedna naredba `INSERT ... ON CONFLICT` (za ocenu `DO UPDATE`, za omiljenu `DO NOTHING`), pa dva istovremena klika ne mogu da padnu na ključu, što bi se desilo sa „pronađi pa dodaj“.
+- Odgovori su `204` bez tela: frontend posle izmene ponovo učitava detalj (`invalidateQueries`), pa se prosek i brojevi računaju na jednom mestu.
+- `my_rating` i `is_favorite` su samo u detalju, ne u listi za mapu (do 500 lokacija pri svakom pomeranju mape). Detalj je javan, uz opcionu prijavu: bez tokena su `null` i `false`. Istekao ili opozvan token na detalju i dalje daje `401` (biblioteka prašta samo token koji nedostaje); frontend tada odjavljuje korisnika i ponovo učitava stranicu.
+- Logički obrisana lokacija se ne može oceniti ni dodati u omiljene (`404`). Postojeće ocene i omiljene ostaju u bazi, ali se ne prikazuju, jer svi upiti kreću od `active_locations()`. Lista omiljenih je od najnovije, bez straničenja.
+- Svaka promena ocene ili omiljene poziva `on_locations_changed()` iz `services/locations.py`, isto mesto gde faza 6 briše keš popularnih lokacija.
+- Ocene i omiljene imaju svoje fajlove (`services/location_ratings.py`, `services/location_favorites.py` i istoimene kontrolere), odvojeno od same lokacije, a URL-ovi ostaju pod `/api/locations`. Pomoćne funkcije koje dele sa lokacijama (`get_active_location`, `summary_query`, `load_summaries`, `on_locations_changed`) su javne (bez `_`), a zavisnost ide samo u jednom smeru: oni uvoze iz `locations.py`, nikad obrnuto, pa nema kružnog importa.
+- `LocationError` se vraća kao JSON u svim blueprint-ima (`app_errorhandler`, kao `ImageError`), jer ga bacaju i blueprint-i ocena i omiljenih.
+- Za profil autora (prosečna ocena) i izveštaj: ocene logički obrisanih lokacija ne treba računati, pa i ti upiti treba da kreću od `active_locations()`.

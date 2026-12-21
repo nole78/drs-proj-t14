@@ -1,14 +1,12 @@
-"""Location image replacement under concurrent requests (services/locations.py).
+"""Location services under concurrent requests (services/locations.py).
 
-Contract: when two requests change the same location's image at once, every file that is no
-longer referenced is deleted. Only the image the row finally points to stays on disk.
+Contract:
+- when two requests change the same location's image at once, every file that is no longer
+  referenced is deleted; only the image the row finally points to stays on disk
 
-These tests run a real second request in a thread (its own app context, so its own db session
-and connection) and control the interleaving with events and Postgres locks. No sleeps, no
-hoping the threads happen to collide.
+The second request runs in a thread; see tests/helpers/concurrency.py.
 """
 import threading
-import time
 from io import BytesIO
 
 import pytest
@@ -16,43 +14,15 @@ from sqlalchemy import text
 from werkzeug.datastructures import FileStorage
 
 import services.locations as locations_service
-from models import FishingLocation, User, UserRole
+from models import FishingLocation, UserRole
 from persistence import db
 from services import remove_location_image, save_image, set_location_image
+from tests.helpers.concurrency import TIMEOUT, run_in_thread, wait_until_a_query_is_blocked_on_a_lock
 from tests.helpers.factories import make_image, make_location, make_user
-
-TIMEOUT = 10
 
 
 def as_upload() -> FileStorage:
     return FileStorage(stream=BytesIO(make_image()), filename="photo.jpg")
-
-
-def wait_until_a_query_is_blocked_on_a_lock() -> None:
-    """Postgres knows which sessions are waiting for a lock: poll it instead of sleeping."""
-    deadline = time.monotonic() + TIMEOUT
-    with db.engine.connect() as connection:
-        while time.monotonic() < deadline:
-            if connection.scalar(text("SELECT count(*) FROM pg_locks WHERE NOT granted")):
-                return
-            time.sleep(0.01)
-    pytest.fail("the request never waited for the row lock")
-
-
-def run_in_thread(app, action, *args) -> tuple[threading.Thread, list]:
-    """Runs a service call as a separate request would: own app context, own db session."""
-    errors = []
-
-    def target():
-        with app.app_context():
-            try:
-                user = db.session.get(User, args[0])
-                action(user, *args[1:])
-            except Exception as error:      # surfaced in the main thread by the test
-                errors.append(error)
-    thread = threading.Thread(target=target)
-    thread.start()
-    return thread, errors
 
 
 @pytest.fixture
@@ -126,3 +96,4 @@ def test_image_change_committed_meanwhile_is_not_left_behind(app, upload_dir, lo
     # A's image was replaced (or removed) by B, so its file must be gone: no orphan
     assert a_key not in files
     assert files == ({final_key} if final_key else set())
+

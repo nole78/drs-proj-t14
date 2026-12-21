@@ -20,7 +20,8 @@ SUMMARY_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficul
 DETAIL_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "recommended_seasons",
                  "recommended_times_of_day", "recommended_trip_length_hours", "difficulty",
                  "recommended_fisherman_count", "gear_and_baits", "technique", "image_url", "target_fish",
-                 "badges", "author", "avg_rating", "rating_count", "favorite_count", "created_at"}
+                 "badges", "author", "avg_rating", "rating_count", "favorite_count", "my_rating", "is_favorite",
+                 "created_at"}
 
 
 def list_names(client, query: str = "") -> list[str]:
