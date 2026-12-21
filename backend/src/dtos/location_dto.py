@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from dtos.badge_dto import BadgeDTO
 from dtos.fish_dto import FishDTO
 from models import User
+from persistence import image_url
 
 
 @dataclass
@@ -81,7 +82,7 @@ class LocationDTO:
                    recommended_fisherman_count=location.recommended_fisherman_count,
                    gear_and_baits=location.gear_and_baits,
                    technique=location.technique,
-                   image_url=None,  # phase 4: built from image_path and IMAGE_BASE_URL
+                   image_url=image_url(location.image_path),
                    target_fish=[FishDTO.from_fish(fish) for fish in details.target_fish],
                    badges=[BadgeDTO.from_badge(badge) for badge in details.badges],
                    author=LocationAuthorDTO.from_user(location.author),

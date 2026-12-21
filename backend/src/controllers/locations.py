@@ -5,7 +5,7 @@ from dtos import LocationDTO, LocationSummaryDTO
 from middlewares import role_required
 from models import UserRole
 from services import (LocationError, create_location, delete_location, get_location, list_locations,
-                      update_location)
+                      remove_location_image, set_location_image, update_location)
 
 locations_bp = Blueprint("locations", __name__, url_prefix="/api/locations")
 
@@ -50,4 +50,20 @@ def update(location_id: int):
 @jwt_required()
 def delete(location_id: int):
     delete_location(current_user, location_id)
+    return "", 204
+
+
+# Image: a separate multipart request after the JSON create, field name "image".
+# Bad files get 400 and too large requests 413, both answered by controllers/images.py.
+@locations_bp.put("/<int:location_id>/image")
+@jwt_required()
+def put_image(location_id: int):
+    details = set_location_image(current_user, location_id, request.files.get("image"))
+    return {"data": LocationDTO.from_details(details)}
+
+
+@locations_bp.delete("/<int:location_id>/image")
+@jwt_required()
+def delete_image(location_id: int):
+    remove_location_image(current_user, location_id)
     return "", 204
