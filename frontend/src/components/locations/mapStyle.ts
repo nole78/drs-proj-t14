@@ -235,13 +235,19 @@ export const MAP_STYLE: StyleSpecification = {
   ],
 }
 
-// The location pin from the welcome page (components/home/SerbiaMap.tsx), as an image the map can
-// draw thousands of times on the GPU. Drawn at twice the size for sharp edges on high-DPI screens.
+export const PIN_COLOR = BRAND_700
+export const PIN_SELECTED_COLOR = '#d9480f'
+
+// The location pin from the welcome page (components/home/SerbiaMap.tsx), tip at the bottom centre
+export const pinSvg = (fill: string, width = 48, height = 64) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="${width}" height="${height}">` +
+  `<path d="M12 31c-1-3.6-10-11.2-10-18.5a10 10 0 0 1 20 0C22 19.8 13 27.4 12 31Z" fill="${fill}" stroke="#ffffff" stroke-width="1.5"/>` +
+  `<circle cx="12" cy="12.5" r="4" fill="#ffffff"/></svg>`
+
+// The pin as an image the map can draw thousands of times on the GPU.
+// Drawn at twice the size for sharp edges on high-DPI screens.
 export async function addPinImages(map: MapLibreMap): Promise<void> {
-  const pin = (fill: string) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="48" height="64">` +
-    `<path d="M12 31c-1-3.6-10-11.2-10-18.5a10 10 0 0 1 20 0C22 19.8 13 27.4 12 31Z" fill="${fill}" stroke="#ffffff" stroke-width="1.5"/>` +
-    `<circle cx="12" cy="12.5" r="4" fill="#ffffff"/></svg>`
+  const pin = (fill: string) => pinSvg(fill)
 
   const load = async (name: string, svg: string) => {
     if (map.hasImage(name)) return
@@ -251,5 +257,5 @@ export async function addPinImages(map: MapLibreMap): Promise<void> {
     if (!map.hasImage(name)) map.addImage(name, image, { pixelRatio: 2 })
   }
 
-  await Promise.all([load('pin', pin(BRAND_700)), load('pin-selected', pin('#d9480f'))])
+  await Promise.all([load('pin', pin(PIN_COLOR)), load('pin-selected', pin(PIN_SELECTED_COLOR))])
 }

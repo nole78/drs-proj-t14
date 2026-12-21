@@ -10,7 +10,7 @@ export type NavDrawerProps = {
   onClose: () => void
 }
 
-// The side menu behind the ☰ button on full-screen pages (the map), in place of a navbar
+// The side menu behind the ☰ button: on the full-screen map in place of a navbar, and on small screens
 export function NavDrawer({ open, onClose }: NavDrawerProps) {
   const { isAuthenticated, hasRole, claims, logout } = useSession()
 

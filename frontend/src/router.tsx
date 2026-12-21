@@ -22,6 +22,11 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      {
+        path: '/locations/:id',
+        hydrateFallbackElement: <PageLoading />,
+        lazy: async () => ({ Component: (await import('./pages/locations/LocationDetailPage')).LocationDetailPage }),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
