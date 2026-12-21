@@ -3,3 +3,4 @@ from dtos.user_dto import UserDTO   # than in other folders just: from dtos impo
 from dtos.health_dto import HealthDTO, ServiceStatusDTO
 from dtos.fish_dto import FishDTO
 from dtos.badge_dto import BadgeDTO
+from dtos.register_request_dto import RegisterRequestDTO

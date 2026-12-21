@@ -2,13 +2,14 @@ import time
 
 from flask import current_app
 from flask_jwt_extended import create_access_token, decode_token
+from pydantic_core import ValidationError
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from dtos import RegisterRequestDTO
 from models import User
 from persistence import db, redis_client
-from services.register_validation import validate_registration
 
 _DUMMY_HASH = generate_password_hash("dummy-password")
 
@@ -20,24 +21,43 @@ class AuthError(Exception):
         self.fields = fields
         self.retry_after = retry_after
 
+def _is_storable_text(value: str) -> bool:
+    """False for text PostgreSQL and UTF-8 can't handle: the NUL character and lone surrogates."""
+    if "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
 def _find_by_email(email) -> User | None:
     return db.session.scalar(db.select(User).where(func.lower(User.email) == email))
 
 def _email_taken() -> AuthError:
-    return AuthError("Email je već zauzet", 409, fields={"email": "Email je već zauzet"})
+    return AuthError("Email already in use", 409, fields={"email": "Email already in use"})
 
 def _issue_token(user: User) -> str:
     return create_access_token(identity=str(user.id), additional_claims={"role": user.role.value})
 
+def _field_errors(error: ValidationError) -> dict[str, str]:
+    """Turns pydantic errors into {"field": "message"}, the shape the client reads."""
+    fields = {}
+    for item in error.errors():
+        field = str(item["loc"][0]) if item["loc"] else "body"
+        # pydantic puts "Value error, " in front of the message of our own validators
+        fields.setdefault(field, item["msg"].removeprefix("Value error, "))
+    return fields
+
 def register_user(data) -> tuple[str, User]:
-    clean, error = validate_registration(data)
-    if error:
-        raise AuthError("Neispravni podaci", 400, fields=error)
-    if _find_by_email(clean["email"]):
+    try:
+        dto = RegisterRequestDTO.model_validate(data if isinstance(data, dict) else {})
+    except ValidationError as e:
+        raise AuthError("Invalid input data", 400, fields=_field_errors(e))
+    if _find_by_email(dto.email):
         raise _email_taken()
 
-    password = clean.pop("password")
-    user = User(**clean, password_hash = generate_password_hash(password))
+    user = User(**dto.model_dump(exclude={"password"}), password_hash=generate_password_hash(dto.password))
     db.session.add(user)
     try:
         db.session.commit()
@@ -50,15 +70,16 @@ def register_user(data) -> tuple[str, User]:
 
 def _blocked(seconds) -> AuthError:
     minutes = max(1, -(-seconds // 60))
-    return AuthError(f"Previše neuspešnih pokušaja. Pokušajte ponovo za {minutes} min.",
+    return AuthError(f"Too many failed login attempts. Please try again in {minutes} minutes.",
                      429, retry_after=seconds)
-
 
 def login_user(data) -> tuple[str, User]:
     data = data if isinstance(data, dict) else {}
     email, password = data.get("email"), data.get("password")
     if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
-        raise AuthError("Email i lozinka su obavezni", 400)
+        raise AuthError("Email and password are required", 400)
+    if not _is_storable_text(email) or not _is_storable_text(password):
+        raise AuthError("Must not contain nul character or invalid unicode", 400)
     email = email.strip().lower()
 
     max_attempts = current_app.config["LOGIN_MAX_ATTEMPTS"]
