@@ -7,6 +7,7 @@ Contract (spec "Upravljanje ribolovnim lokacijama", plus the team decisions in d
 - a deleted location disappears everywhere (soft delete: the row stays)
 - the map asks for the visible rectangle (bbox), capped at LIST_LIMIT results
 - search by name ignores case and Serbian diacritics
+- the popular list is public (ranking and cache: tests/services/test_popular_locations.py)
 """
 import pytest
 
@@ -22,6 +23,8 @@ DETAIL_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "recommend
                  "recommended_fisherman_count", "gear_and_baits", "technique", "image_url", "target_fish",
                  "badges", "author", "avg_rating", "rating_count", "favorite_count", "my_rating", "is_favorite",
                  "created_at"}
+
+POPULAR_FIELDS = SUMMARY_FIELDS | {"favorite_count"}
 
 
 def list_names(client, query: str = "") -> list[str]:
@@ -482,6 +485,40 @@ def test_deleting_twice_is_404(client):
 
 def test_delete_of_missing_location_is_404(client):
     assert client.delete("/api/locations/999999", headers=auth_header(make_user(UserRole.AUTHOR))).status_code == 404
+
+
+# --- GET /api/locations/popular -------------------------------------------------------
+
+def test_popular_is_public_and_returns_cards_with_favorite_count(client):
+    location = make_location(make_user(UserRole.AUTHOR), name="Savsko jezero")
+    rate(location, make_user(), 5)
+    favorite(location, make_user())
+
+    response = client.get("/api/locations/popular")
+
+    assert response.status_code == 200
+    items = response.get_json()["data"]
+    assert [item["name"] for item in items] == ["Savsko jezero"]
+    assert set(items[0]) == POPULAR_FIELDS
+    assert items[0]["favorite_count"] == 1
+
+
+def test_popular_is_empty_without_rated_locations(client):
+    make_location(make_user(UserRole.AUTHOR))
+
+    assert client.get("/api/locations/popular").get_json() == {"data": []}
+
+
+def test_rating_through_the_api_shows_in_the_popular_list_at_once(client):
+    location = make_location(make_user(UserRole.AUTHOR))
+    rate(location, make_user(), 5)
+    assert client.get("/api/locations/popular").get_json()["data"][0]["rating_count"] == 1   # now cached
+
+    response = client.put(f"/api/locations/{location.id}/rating", headers=auth_header(make_user()),
+                          json={"value": 3})
+
+    assert response.status_code == 204
+    assert client.get("/api/locations/popular").get_json()["data"][0]["rating_count"] == 2
 
 
 # --- input the database can't store: 400/404, never a 500 ----------------------------
