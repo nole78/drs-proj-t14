@@ -53,10 +53,15 @@ def _ensure_test_database(url: str) -> None:
 def app():
     from flask_migrate import upgrade
     from app import create_app
+    from config import Config
     from persistence import db
 
+    class TestConfig(Config):
+        # socketio.test_client refuses to run with a message queue; one process needs none
+        SOCKETIO_MESSAGE_QUEUE = None
+
     _ensure_test_database(TEST_DATABASE_URL)
-    flask_app = create_app()
+    flask_app = create_app(TestConfig)
     flask_app.config["TESTING"] = True
 
     # Short app context only for the setup; it must not stay open for the whole run (see clean_database)
@@ -117,3 +122,24 @@ def fake_redis(app, monkeypatch):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def socket_client(app):
+    """Opens Socket.IO connections: socket_client(token) or socket_client(auth={...}).
+
+    Connections left open are closed after the test, so no room membership leaks into the next one.
+    """
+    from extensions import socketio
+
+    opened = []
+
+    def connect(token=None, *, auth=None):
+        test_client = socketio.test_client(app, auth=auth if auth is not None else {"token": token})
+        opened.append(test_client)
+        return test_client
+
+    yield connect
+    for test_client in opened:
+        if test_client.is_connected():
+            test_client.disconnect()

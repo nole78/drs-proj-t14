@@ -190,3 +190,43 @@ Specifikacija: „keširanje liste najpopularnijih lokacija (npr. po oceni ili b
 - Redis je samo keš, baza je izvor istine: ako Redis ne radi, lista se računa iz baze, a promene uspevaju (greška se upiše u log). Pomoćne funkcije su u `persistence/cache.py` (`cache_get`, `cache_set`, `cache_delete`) i nikad ne bacaju grešku.
 - Testovi koriste `fakeredis` (Redis u memoriji): fixture `fake_redis` u `tests/conftest.py` svakom testu daje prazan Redis, nikad razvojni.
 - Za top listu autora (izveštaj): briše je ista vrsta promena (ocene i lokacije), pa njen ključ treba dodati u `on_locations_changed()`, umesto da se pravi nova kuka.
+
+## 2026-12-21 — WebSocket: sobe i događaji
+Obaveštenja u realnom vremenu idu preko Socket.IO (`flask-socketio` na backendu, `socket.io-client` na frontendu). Prvo se koriste za zahteve za ulogu autora, a ista infrastruktura služi i za obaveštenja pratiocima o novom ulovu.
+
+**Konekcija**
+- Klijent šalje access token u `auth`: `io(API_URL, { auth: { token } })`. Na `connect` (`controllers/socket_events.py`) token se proverava kao na REST rutama (`get_user_from_token`): bez tokena, sa neispravnim, isteklim ili opozvanim tokenom, i za obrisanog korisnika, veza se odbija.
+- Token se proverava samo pri povezivanju. Kad istekne ili se korisnik odjavi, otvorena veza ostaje dok je klijent ne zatvori, pa je frontend zatvara pri odjavi i pri promeni tokena.
+
+**Sobe**
+
+| Soba | Ko ulazi | Za šta |
+|---|---|---|
+| `user:<id>` | svaki prijavljeni korisnik (svi njegovi tabovi) | obaveštenja samo za tog korisnika |
+| `admins` | administratori | novi i obrađeni zahtevi za ulogu autora |
+
+Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent ne bira sobe, nego ih određuje server iz tokena, pa niko ne može da sluša tuđa obaveštenja.
+
+**Događaji**
+
+| Događaj | Kome | Kada |
+|---|---|---|
+| `verification_request:created` | `admins` | ribolovac je poslao zahtev |
+| `verification_request:reviewed` | `admins` i `user:<id>` podnosioca | administrator je odobrio ili odbio zahtev |
+
+- Ime događaja je `<resurs>:<šta se desilo>`, u prošlom vremenu, jer javlja nešto što se već desilo.
+- Payload je isti DTO koji vraća REST ruta (`VerificationRequestDTO`, preko `asdict`), pa frontend nema poseban tip za događaje.
+- Događaj se šalje tek posle uspešnog `commit`-a, da klijent nikad ne dobije obaveštenje o nečemu što nije sačuvano.
+- Frontend na događaj, i posle ponovnog povezivanja, poziva `invalidateQueries` za zahteve, umesto da sam menja keš. Podaci tako uvek dolaze sa servera, a događaj propušten dok veza nije radila ne pravi razliku.
+
+**Uloga posle odobrenja**
+- Backend proverava ulogu iz baze (`role_required`), pa je odobreni korisnik autor odmah. Frontend ulogu čita iz tokena, a stari token i dalje kaže `fisherman`.
+- Zato frontend na `verification_request:reviewed` sa statusom `accepted` poziva `POST /api/auth/token`: vraća novi token sa trenutnom ulogom iz baze (isti oblik kao login), a stari opoziva. Frontend novi token sačuva kroz `login()` iz `useSession`, bez ponovne prijave, i ponovo otvara WebSocket vezu, kao pri svakoj promeni tokena.
+
+**`async_mode = "threading"`**
+- Radi sa običnim Flask kodom, SQLAlchemy-jem i `threading` nitima (health servis) bez monkey patching-a, koji traže `eventlet` i `gevent`. WebSocket transport daje `simple-websocket`.
+- Backend se pokreće kroz `socketio.run(app)` (`run()` u `app.py`), a ne `app.run()`. Ispod je Werkzeug server, koji nije za produkciju: bez terminala (npr. u Docker-u) `socketio.run` odbija da se pokrene bez `allow_unsafe_werkzeug=True`, pa se server za deploy bira posebno.
+
+**Redis kao message queue**
+- `SOCKETIO_MESSAGE_QUEUE` je `REDIS_URL`: događaji idu kroz Redis, pa emit radi i kad backend ima više procesa, i iz zasebnog procesa koji nije web server (npr. worker). Bez queue-a bi događaj stigao samo do klijenata povezanih na isti proces.
+- Testovi rade bez queue-a (`SOCKETIO_MESSAGE_QUEUE = None` u `tests/conftest.py`), jer `socketio.test_client` ne radi sa njim. Zato je to posebno podešavanje, a ne isti `REDIS_URL`, koji testovi i dalje koriste za crnu listu tokena.
