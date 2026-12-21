@@ -36,6 +36,8 @@ export function LocationPointMap({ point, onChange, label, className = '' }: Loc
   const markerRef = useRef<Marker | null>(null)
   useEffect(() => {
     if (!map) return
+    // On a small map the open attribution covers half of it; it stays one click away behind (i)
+    map.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
     const element = document.createElement('div')
     element.innerHTML = pinSvg(picker ? PIN_SELECTED_COLOR : PIN_COLOR, 30, 40)
     element.style.cursor = picker ? 'grab' : 'default'

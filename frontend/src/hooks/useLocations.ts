@@ -64,8 +64,16 @@ export function useUpdateLocation(id: number) {
 }
 
 export function useDeleteLocation() {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidateLocations()
-  return useMutation({ mutationFn: deleteLocation, onSuccess: invalidate })
+  return useMutation({
+    mutationFn: deleteLocation,
+    // The deleted location's own page is dropped, not refetched: it would only answer 404
+    onSuccess: (_data, id) => {
+      queryClient.removeQueries({ queryKey: locationKeys.detail(id) })
+      return invalidate()
+    },
+  })
 }
 
 export function useUploadLocationImage() {
