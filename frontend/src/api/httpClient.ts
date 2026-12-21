@@ -36,12 +36,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const token = tokenStorage.get()
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData (a file upload) goes as it is: the browser sets the multipart Content-Type with its boundary
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const res = await fetch(API_URL + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
   const parsed = await parseBody(res)
 
