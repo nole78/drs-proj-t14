@@ -129,3 +129,25 @@ Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, 
 - Ocene i omiljene se prave sa fiksnim `random.Random(42)`, pa svi u timu dobijaju iste podatke.
 - Svi seed-ovi, uključujući `seed_users`, preskaču ono što već postoji (po email-u, imenu ribe, kodu oznake; lokacije samo u praznu tabelu), pa `seed` može da se pokrene više puta i na bazi koja je već seed-ovana.
 - Za potpuno čistu bazu koristi se `docker compose down -v` i `docker compose up -d` (**briše sve podatke**), pa `db upgrade` i `seed`. `db downgrade base` ne služi za to: `downgrade` migracije za šljunčaru namerno puca dok postoje lokacije tog tipa, a seed ih dodaje.
+
+## 2026-12-21 — Upiti nad lokacijama kroz `active_locations()`
+Svaki upit nad lokacijama počinje od `active_locations()` iz `services/locations.py`, koji već preskače obrisane lokacije (`deleted_at IS NULL`).
+
+- Globalni filter (`with_loader_criteria`, kao `HasQueryFilter` u EF Core) je odbačen: menja svaki upit u sesiji, pa bi tiho promenio i upite drugih članova tima (profil autora, izveštaj, ulovi) i učitavanje relacija.
+- Ko piše novi upit nad lokacijama (popularne, profil autora, izveštaj), kreće od `active_locations()` (`from services import active_locations`).
+- Funkcija je u `services/`, a ne u `persistence/`: `persistence/__init__.py` bi morao da uvozi modele, a modeli uvoze `persistence`, pa bi nastao kružni import koji zavisi od redosleda uvoza.
+
+## 2026-12-21 — Lista lokacija za mapu i pretraga
+`GET /api/locations` vraća lokacije za mapu: `{"data": {"items": [...], "truncated": false}}`.
+
+- `bbox=minLon,minLat,maxLon,maxLat` je pravougaonik vidljivog dela mape; mapa ga šalje pri svakom pomeranju i zumiranju. Nije obavezan: pretraga ide po celoj Srbiji, pa frontend posle zumira mapu na rezultate.
+- Nema paginacije (mapa ne lista strane). Najviše 500 rezultata; ako ih ima više, `truncated` je `true` i korisnik treba da zumira ili suzi pretragu. `truncated` je unutar `data` jer `httpClient` na frontendu vraća samo `data`.
+- Filteri se ponavljaju: `water_type`, `difficulty` i `fish` (id) znače „bilo koji od“, a `badge` (kod oznake) znači „sve navedene“ (`?badge=free&badge=kid_friendly`).
+- `search` traži deo imena bez obzira na velika slova i dijakritike (`saran` nalazi „Šaran“), preko Postgres ekstenzije `unaccent` (migracija `7c41e2a9b6d3`). Ograničenja: `palanka` ne nalazi „Palanke“ (padeži; za to bi trebala pretraga celog teksta sa srpskim rečnikom), a `djuro` ne nalazi „Đuro“ (`unaccent` pretvara đ u d, pa `duro` radi). `%` i `_` se traže kao obični znakovi.
+- Lista i detalji su javni (bez prijave), jer je mapa početna strana.
+
+## 2026-12-21 — Izmena i brisanje lokacije
+- `PUT` menja celu lokaciju: forma za izmenu uvek šalje sva polja, pa kreiranje i izmena dele istu validaciju. Liste riba i oznaka se zamenjuju poslatim listama.
+- Kreira samo uloga autor. Izmenu i brisanje proverava vlasništvo, ne uloga: autor kome je uloga oduzeta i dalje može da ispravi ili obriše ono što je objavio. Administrator ne briše tuđe lokacije, jer specifikacija to pravo daje samo autoru lokacije.
+- Redosled provera: `404` (ne postoji ili je obrisana), pa `403` (nije vlasnik), pa `400` (neispravni podaci), da neko ko nije vlasnik ne dobije detalje validacije.
+- Validacija oblika podataka (`services/location_validation.py`) ne pristupa bazi; da li poslati id-jevi riba i oznaka postoje proverava servis i vraća grešku u istom obliku (`fields`).
