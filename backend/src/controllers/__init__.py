@@ -1,3 +1,5 @@
 # controllers/__init__.py
 from controllers.health import health_bp
 from controllers.auth import auth_bp
+from controllers.fish import fish_bp
+from controllers.badges import badges_bp
