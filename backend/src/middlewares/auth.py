@@ -29,15 +29,15 @@ def _invalid_token(_reason):
 
 @jwt.expired_token_loader
 def _expired_token(_header, _payload):
-    return _unauthorized("Session has expired")
+    return _unauthorized("Invalid or expired token")
 
 @jwt.revoked_token_loader
 def _revoked_token(_header, _payload):
-    return _unauthorized("You have been logged out")
+    return _unauthorized("Invalid or expired token")
 
 @jwt.user_lookup_error_loader
 def _deleted_user(_header, _payload):
-    return _unauthorized("Account does not exist")
+    return _unauthorized("Invalid email or password")
 
 def role_required(*roles):
     def decorator(view):
