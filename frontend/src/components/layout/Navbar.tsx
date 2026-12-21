@@ -33,9 +33,14 @@ export function Navbar() {
               </button>
             </>
           ) : (
-            <NavLink to="/login" className={linkClass}>
-              Prijava
-            </NavLink>
+            <>
+              <NavLink to="/login" className={linkClass}>
+                Prijava
+              </NavLink>
+              <NavLink to="/register" className={linkClass}>
+                Registracija
+              </NavLink>
+            </>
           )}
         </div>
       </nav>
