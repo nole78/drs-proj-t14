@@ -1,7 +1,7 @@
 from flask import Flask
 from flask_cors import CORS
 from config import Config
-from controllers import health_bp, auth_bp, fish_bp, badges_bp, locations_bp, images_bp
+from controllers import health_bp, auth_bp, fish_bp, badges_bp, locations_bp, location_ratings_bp, location_favorites_bp, images_bp
 from development import seed
 from persistence import db
 from flask_migrate import Migrate
@@ -29,6 +29,8 @@ def create_app(config=Config):
     app.register_blueprint(fish_bp)
     app.register_blueprint(badges_bp)
     app.register_blueprint(locations_bp)
+    app.register_blueprint(location_ratings_bp)
+    app.register_blueprint(location_favorites_bp)
     app.register_blueprint(images_bp)
     app.cli.add_command(seed)
 
