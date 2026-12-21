@@ -1,16 +1,18 @@
 from flask import Blueprint, request
-from flask_jwt_extended import current_user, jwt_required
+from flask_jwt_extended import current_user, get_current_user, jwt_required
 
 from dtos import LocationDTO, LocationSummaryDTO
 from middlewares import role_required
 from models import UserRole
 from services import (LocationError, create_location, delete_location, get_location, list_locations,
-                      remove_location_image, set_location_image, update_location)
+                      list_popular_locations, remove_location_image, set_location_image, update_location)
 
 locations_bp = Blueprint("locations", __name__, url_prefix="/api/locations")
 
 
-@locations_bp.errorhandler(LocationError)
+# app_errorhandler (not errorhandler) answers LocationError for EVERY blueprint: the rating and
+# favorite blueprints (location_ratings.py, location_favorites.py) raise it too
+@locations_bp.app_errorhandler(LocationError)
 def _location_error(error: LocationError):
     body = {"error": error.message}
     if error.fields:
@@ -27,9 +29,21 @@ def list_all():
                      "truncated": truncated}}
 
 
+# Public like the map: one list for everyone, so one cache key. <int:location_id> never matches
+# "popular", so the two routes cannot collide
+@locations_bp.get("/popular")
+def popular():
+    return {"data": list_popular_locations()}
+
+
 @locations_bp.get("/<int:location_id>")
+# Public, but a logged-in viewer also gets my_rating and is_favorite. optional=True forgives only a
+# MISSING token: an expired or revoked one is still a 401 (the frontend logs out and retries).
+@jwt_required(optional=True)
 def get_one(location_id: int):
-    return {"data": LocationDTO.from_details(get_location(location_id))}
+    # get_current_user(), not current_user: current_user is a proxy object, never None itself,
+    # even when there is no user behind it
+    return {"data": LocationDTO.from_details(get_location(location_id, get_current_user()))}
 
 
 @locations_bp.post("")
@@ -67,3 +81,4 @@ def put_image(location_id: int):
 def delete_image(location_id: int):
     remove_location_image(current_user, location_id)
     return "", 204
+

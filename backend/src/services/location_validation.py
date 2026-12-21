@@ -11,6 +11,7 @@ TEXT_MAX = 5000
 TRIP_HOURS_MIN, TRIP_HOURS_MAX = 1, 72
 FISHERMEN_MIN, FISHERMEN_MAX = 1, 50
 SEARCH_MAX = 100
+RATING_MIN, RATING_MAX = 1, 5
 # Every id column is a Postgres INTEGER. Python ints have no limit (unlike C# int), and a bigger
 # value would make Postgres fail with "integer out of range" instead of a 400 or 404.
 ID_MAX = 2**31 - 1
@@ -144,6 +145,19 @@ def validate_location(data) -> tuple[dict, dict]:
     ids("badge_ids", required=False)
 
     return clean, errors
+
+
+def validate_rating(data) -> tuple[int | None, dict]:
+    """Body of PUT /api/locations/<id>/rating: {"value": 1..5}, a whole number only."""
+    if not isinstance(data, dict):
+        return None, {"value": REQUIRED}
+    value = data.get("value")
+    if value is None:
+        return None, {"value": REQUIRED}
+    # Not 4.5 (a half star), not "5" (a string) and not true (a bool, which Python counts as 1)
+    if not _is_int(value) or not RATING_MIN <= value <= RATING_MAX:
+        return None, {"value": f"Ocena mora biti ceo broj od {RATING_MIN} do {RATING_MAX}"}
+    return value, {}
 
 
 def parse_location_filters(args) -> tuple[dict, dict]:
