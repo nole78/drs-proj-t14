@@ -8,10 +8,11 @@ import { HomePage } from './pages/home/HomePage'
 //   { element: <ProtectedRoute />, children: [...] }                 // any logged-in user
 //   { element: <ProtectedRoute roles={['admin']} />, children: [...] } // only these roles
 export const router = createBrowserRouter([
+  // The welcome page brings its own navbar and full-width sections
+  { path: '/', element: <HomePage /> },
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
