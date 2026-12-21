@@ -234,7 +234,8 @@ def test_changes_succeed_when_redis_is_down(author, redis_down, caplog):
     location = rated(author, "Savsko jezero", 4)
     user = make_user()
 
-    rate_location(user, location.id, {"value": 2})
+    with caplog.at_level(logging.WARNING):
+        rate_location(user, location.id, {"value": 2})
 
     assert db.session.scalar(db.select(LocationRating.value).where(LocationRating.user_id == user.id)) == 2
     assert "Redis delete failed" in caplog.text

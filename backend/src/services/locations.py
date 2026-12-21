@@ -69,7 +69,7 @@ def on_locations_changed() -> None:
     cache_delete(POPULAR_LOCATIONS_KEY)
 
 
-def _rounded(average) -> float | None:
+def rounded_average(average) -> float | None:
     # Postgres avg() returns NUMERIC (Python Decimal), which Flask would send as a string
     return round(float(average), 2) if average is not None else None
 
@@ -120,7 +120,7 @@ def summary_query() -> Select:
 
 def load_summaries(query: Select) -> list[LocationSummary]:
     rows = db.session.execute(query).all()
-    return [LocationSummary(location, _rounded(average), count) for location, average, count in rows]
+    return [LocationSummary(location, rounded_average(average), count) for location, average, count in rows]
 
 
 def list_locations(args) -> tuple[list[LocationSummary], bool]:
@@ -192,7 +192,7 @@ def get_location(location_id: int, viewer: User | None = None) -> LocationDetail
             .exists())).one()
 
     return LocationDetails(location, list(target_fish), list(badges),
-                           _rounded(average), rating_count, favorite_count, my_rating, is_favorite)
+                           rounded_average(average), rating_count, favorite_count, my_rating, is_favorite)
 
 
 def _validated(data) -> tuple[dict, list[Fish], list[Badge]]:

@@ -36,4 +36,4 @@ def cache_delete(*keys: str) -> None:
     try:
         redis_client.delete(*keys)
     except RedisError:
-        current_app.logger.exception("Redis delete failed for %s; the value expires with its TTL", keys)
+        current_app.logger.warning("Redis delete failed for %s; the value expires with its TTL", keys, exc_info=True)

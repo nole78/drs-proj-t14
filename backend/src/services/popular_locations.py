@@ -20,7 +20,7 @@ from sqlalchemy.orm import load_only
 from dtos import PopularLocationDTO
 from models import FishingLocation, LocationFavorite, LocationRating
 from persistence import cache_get, cache_set, db
-from services.locations import POPULAR_LOCATIONS_KEY, SUMMARY_FIELDS, active_locations
+from services.locations import POPULAR_LOCATIONS_KEY, SUMMARY_FIELDS, active_locations, rounded_average
 
 POPULAR_LIMIT = 10
 POPULAR_TTL_SECONDS = 10 * 60
@@ -35,7 +35,7 @@ def list_popular_locations() -> list[dict]:
     if cached is not None:      # an empty list is a valid cached result, hence not "if cached"
         return cached
 
-    popular = [asdict(PopularLocationDTO.from_row(location, round(float(average), 2), count, favorites))
+    popular = [asdict(PopularLocationDTO.from_row(location, rounded_average(average), count, favorites))
                for location, average, count, favorites in db.session.execute(_popular_query()).all()]
     cache_set(POPULAR_LOCATIONS_KEY, popular, POPULAR_TTL_SECONDS)
     return popular

@@ -109,7 +109,7 @@ def fake_redis(app, monkeypatch):
 
     fake = fakeredis.FakeRedis(decode_responses=True)
     for module in list(sys.modules.values()):
-        if vars(module).get("redis_client") is real_client:
+        if getattr(module, "redis_client", None) is real_client:
             monkeypatch.setattr(module, "redis_client", fake)
     return fake
 
