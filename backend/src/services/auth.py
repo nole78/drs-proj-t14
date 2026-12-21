@@ -56,6 +56,8 @@ def _field_errors(error: ValidationError) -> dict[str, str]:
             message = "Neispravan datum"
         elif field == "gender" and message.startswith("Input should be"):
             message = "Neispravna vrednost pola"
+        else:
+            message = "Neispravni ulazni podaci"
         fields.setdefault(field, message)
     return fields
 
