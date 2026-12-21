@@ -12,7 +12,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
-  if (isAuthenticated) return <Navigate to={location.state?.from?.pathname ?? '/'} replace />
+  if (isAuthenticated) return <Navigate to={location.state?.from ?? '/'} replace /> 
   
   function handleSubmit(e: SyntheticEvent) {
     e.preventDefault()
