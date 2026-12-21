@@ -60,6 +60,76 @@ Pre otvaranja PR-a:
   ```
 - `pyproject.toml` i `uv.lock` se commit-uju zajedno. `uv.lock` se ne menja ručno; konflikt u njemu rešava se tako što se uzme verzija sa `main`-a i ponovo pokrene `uv lock`.
 
+## Slike
+
+Sve slike (lokacije, profili, ulovi, komentari) idu kroz zajednički modul `services/images.py`. Baza čuva samo **ključ** (`locations/3f2a….webp`) u koloni `image_path`; URL se pravi iz ključa tek kad se šalje klijentu.
+
+### Kako se koristi
+
+```python
+from persistence import image_url
+from services import save_image, delete_image
+
+# kontroler: fajl iz multipart zahteva, polje "image"
+key = save_image(request.files.get("image"), "catches")   # folder: locations, users, catches, comments
+old_key, catch.image_path = catch.image_path, key
+db.session.commit()
+delete_image(old_key)            # stari fajl se briše tek POSLE uspešnog commit-a
+
+# DTO: klijent dobija URL, nikad ključ
+image_url=image_url(catch.image_path)    # None ako slike nema
+```
+
+- `save_image` prihvata samo prave JPEG, PNG i WebP slike (proverava se sadržaj, ne ime fajla), primenjuje rotaciju sa telefona, smanjuje na najviše 1600 px, briše sve metapodatke (i GPS koordinate) i čuva sve kao WebP. Svaki upload dobija novi ključ (uuid).
+- Loša slika baca `ImageError`, a prevelik zahtev (preko 10 MB) `RequestEntityTooLarge`. Oba se u **svakom** blueprint-u automatski vraćaju kao JSON (`400`, odnosno `413`), pa nije potreban sopstveni handler. `fields.image` dobija samo multipart zahtev; prevelik JSON na bilo kojoj ruti dobija opštu poruku bez `fields`.
+- Ako commit ne uspe, obriši novi fajl (`delete_image(key)`) i ne diraj stari. Primer je `set_location_image` u `services/locations.py`.
+- `delete_image` nikad ne baca grešku: ako fajl ne može da se obriše, to se upiše u log, a zahtev uspeva (najgore što ostaje je višak fajla).
+- Ako dva zahteva mogu istovremeno da menjaju sliku istog zapisa, stari ključ se čita tek posle zaključavanja reda (`SELECT ... FOR UPDATE`), inače jedan novi fajl ostaje bez zapisa. Primer je `_lock_image_path` u `services/locations.py`.
+- Na frontendu proveri `file.size` pre slanja: kada backend odbije prevelik fajl, razvojni server (i neki proxy-ji) prekidaju vezu, pa `fetch` baca mrežnu grešku umesto da vrati JSON `413`.
+- Slika se šalje zasebnim zahtevom posle kreiranja zapisa (`PUT /api/<resurs>/<id>/image`, multipart), kao kod lokacija.
+- U testovima svaki test dobija privremeni folder za slike (`upload_dir` u `tests/conftest.py`), a `make_image()` i `upload()` iz `tests/helpers/factories.py` prave sliku u memoriji.
+
+### Lokalno (sada)
+
+Fajlovi se čuvaju u `backend/uploads/` (ne ide na git), a backend ih servira na `GET /api/images/<ključ>`. Podešavanja su u `backend/.env.example` (`IMAGE_STORAGE`, `UPLOAD_DIR`, `IMAGE_BASE_URL`) i imaju podrazumevane vrednosti, pa za lokalni rad ne treba ništa dodavati. U Docker-u `backend/uploads` treba da bude volume, da slike prežive ponovno pravljenje kontejnera.
+
+### Cloudinary (pri deploy-u)
+
+Specifikacija za deploy predlaže Cloudinary, jer besplatni Render nema trajni disk. Kod je pripremljen za to: servisi i DTO-ovi koriste samo `ImageStorage` (`persistence/image_storage.py`), pa se dodaje jedna klasa i menjaju env promenljive. Koraci:
+
+1. Napraviti besplatan Cloudinary nalog; sa početne strane naloga uzeti *cloud name*, *API key* i *API secret*.
+2. Dodati SDK: `uv add cloudinary`.
+3. U `persistence/image_storage.py` dodati klasu sa istim metodama kao `LocalImageStorage` (`save`, `delete`, `url`), na primer:
+
+   ```python
+   import cloudinary.uploader
+
+   class CloudinaryImageStorage:
+       def __init__(self, base_url: str):
+           self.base_url = base_url.rstrip("/")
+
+       def save(self, key: str, data: bytes) -> None:
+           # public_id bez ekstenzije; slika je već obrađena (WebP, bez metapodataka)
+           cloudinary.uploader.upload(data, public_id=key.removesuffix(".webp"), format="webp", overwrite=False)
+
+       def delete(self, key: str) -> None:
+           cloudinary.uploader.destroy(key.removesuffix(".webp"), invalidate=True)
+
+       def url(self, key: str) -> str:
+           return f"{self.base_url}/{key}"
+   ```
+
+   i u `get_image_storage()` dodati granu `if kind == "cloudinary": return CloudinaryImageStorage(config["IMAGE_BASE_URL"])`. Pre pisanja proveriti aktuelnu Cloudinary dokumentaciju za Python SDK (imena parametara se menjaju).
+4. Na serveru (ne u kodu) postaviti:
+   ```
+   IMAGE_STORAGE=cloudinary
+   CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>    # SDK ga sam čita
+   IMAGE_BASE_URL=https://res.cloudinary.com/<cloud_name>/image/upload
+   ```
+5. Ključevi u bazi ostaju isti, a `image_url` sada vraća Cloudinary adresu. Ruta `/api/images/...` tada vraća `404`, jer slike servira Cloudinary.
+6. Slike koje već postoje lokalno treba jednom prebaciti (skripta koja za svaki fajl iz `uploads/` pozove `save` sa istim ključem) ili krenuti od prazne baze slika; seed nema slike.
+7. Testovi i dalje koriste lokalno čuvanje (privremeni folder), pa im Cloudinary nalog nije potreban.
+
 ## Frontend
 
 Struktura foldera i pravila imenovanja su u [AGENTS.md](AGENTS.md#struktura-frontenda) i važe i za ljude.
