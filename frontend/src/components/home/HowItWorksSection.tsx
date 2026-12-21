@@ -1,4 +1,6 @@
+import { useSession } from '../../hooks/useSession'
 import { ButtonLink } from '../ui/ButtonLink'
+import { Icon } from '../ui/Icon'
 import { FishingFloat, FishingHook, FishingLine } from './FishingTackle'
 import { HOME_ROUTES, HOME_SECTIONS, type HowItWorksStep, type MapSpot } from './homeContent'
 import { SerbiaMap } from './SerbiaMap'
@@ -9,6 +11,7 @@ export type HowItWorksSectionProps = {
 }
 
 export function HowItWorksSection({ steps, spots }: HowItWorksSectionProps) {
+  const { isAuthenticated } = useSession()
   return (
     <section
       id={HOME_SECTIONS.howItWorks}
@@ -44,9 +47,25 @@ export function HowItWorksSection({ steps, spots }: HowItWorksSectionProps) {
             </li>
           </ol>
 
-          <ButtonLink to={HOME_ROUTES.register} variant="light" size="lg" className="mt-8">
-            Pridruži se ribolovcima
-          </ButtonLink>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            {/* Signed in, joining is done: the live map is the one way on */}
+            {isAuthenticated ? (
+              <ButtonLink to="/locations" variant="light" size="lg">
+                <Icon name="map" size={20} />
+                Otvori mapu uživo
+              </ButtonLink>
+            ) : (
+              <>
+                <ButtonLink to={HOME_ROUTES.register} variant="light" size="lg">
+                  Pridruži se ribolovcima
+                </ButtonLink>
+                <ButtonLink to="/locations" variant="outlineLight" size="lg">
+                  <Icon name="map" size={20} />
+                  Otvori mapu uživo
+                </ButtonLink>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </section>

@@ -1,19 +1,33 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router'
+import { visibleLinks } from '../layout/navLinks'
 import { useSession } from '../../hooks/useSession'
 import { scrollToSection, useScrolled, useScrollSpy } from '../../hooks/useScrollSpy'
 import { ButtonLink } from '../ui/ButtonLink'
 import { BrandLogo } from './BrandLogo'
 import { HOME_ROUTES, HOME_SECTIONS, NAV_LINKS, type HomeSectionId } from './homeContent'
 
+// Shared by the section links (scroll) and the page links (router), so both look the same
+const DESKTOP_LINK =
+  'group relative inline-flex min-h-11 items-center px-3 text-[0.95rem] font-semibold transition-colors duration-200'
+const UNDERLINE =
+  'absolute inset-x-3 bottom-2 h-0.5 origin-left rounded-full bg-brand-500 transition-transform duration-300 ease-out-soft'
+const MOBILE_LINK = 'flex min-h-12 items-center border-b border-brand-50 text-lg font-semibold text-ink'
+
 // The map sits inside "Kako radi", so only whole sections are spied on
 const SPIED_SECTIONS = [HOME_SECTIONS.howItWorks, HOME_SECTIONS.topAuthors] as const
 
 export function HomeNavbar() {
-  const { claims, logout } = useSession()
+  const { claims, isAuthenticated, hasRole, logout } = useSession()
   const scrolled = useScrolled()
   const active = useScrollSpy(SPIED_SECTIONS)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Signed in, the app's pages join the section links: "Lokacije" opens the map itself instead of
+  // scrolling to the map preview, followed by the other pages the user may open (Omiljene, ...)
+  const appLinks = isAuthenticated
+    ? visibleLinks(isAuthenticated, hasRole).filter((link) => link.to !== '/' && link.to !== '/locations')
+    : []
+  const routeFor = (id: HomeSectionId) => (isAuthenticated && id === HOME_SECTIONS.locations ? '/locations' : null)
 
   // Escape closes the phone menu
   useEffect(() => {
@@ -57,6 +71,17 @@ export function HomeNavbar() {
         <ul className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => {
             const isActive = active === link.id
+            const route = routeFor(link.id)
+            if (route) {
+              return (
+                <li key={link.id}>
+                  <Link to={route} className={`${DESKTOP_LINK} text-ink/70 hover:text-ink`}>
+                    {link.label}
+                    <span aria-hidden className={`${UNDERLINE} scale-x-0 group-hover:scale-x-100`} />
+                  </Link>
+                </li>
+              )
+            }
             return (
               <li key={link.id}>
                 <a
@@ -78,6 +103,14 @@ export function HomeNavbar() {
               </li>
             )
           })}
+          {appLinks.map((link) => (
+            <li key={link.to}>
+              <Link to={link.to} className={`${DESKTOP_LINK} text-ink/70 hover:text-ink`}>
+                {link.label}
+                <span aria-hidden className={`${UNDERLINE} scale-x-0 group-hover:scale-x-100`} />
+              </Link>
+            </li>
+          ))}
         </ul>
 
         <div className="ml-auto hidden items-center gap-2 md:flex">
@@ -124,15 +157,27 @@ export function HomeNavbar() {
         className="border-t border-brand-100 bg-white/95 px-5 pt-3 pb-6 backdrop-blur-xl md:hidden"
       >
         <ul className="flex flex-col">
-          {NAV_LINKS.map((link) => (
-            <li key={link.id}>
-              <a
-                href={`#${link.id}`}
-                onClick={goTo(link.id)}
-                className="flex min-h-12 items-center border-b border-brand-50 text-lg font-semibold text-ink"
-              >
+          {NAV_LINKS.map((link) => {
+            const route = routeFor(link.id)
+            return (
+              <li key={link.id}>
+                {route ? (
+                  <Link to={route} className={MOBILE_LINK}>
+                    {link.label}
+                  </Link>
+                ) : (
+                  <a href={`#${link.id}`} onClick={goTo(link.id)} className={MOBILE_LINK}>
+                    {link.label}
+                  </a>
+                )}
+              </li>
+            )
+          })}
+          {appLinks.map((link) => (
+            <li key={link.to}>
+              <Link to={link.to} className={MOBILE_LINK}>
                 {link.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
