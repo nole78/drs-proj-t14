@@ -21,23 +21,23 @@ def _unauthorized(message):
 
 @jwt.unauthorized_loader
 def _missing_token(_reason):
-    return _unauthorized("Prijava je obavezna")
+    return _unauthorized("Login is required")
 
 @jwt.invalid_token_loader
 def _invalid_token(_reason):
-    return _unauthorized("Neispravan token")
+    return _unauthorized("Invalid token")
 
 @jwt.expired_token_loader
 def _expired_token(_header, _payload):
-    return _unauthorized("Sesija je istekla")
+    return _unauthorized("Session has expired")
 
 @jwt.revoked_token_loader
 def _revoked_token(_header, _payload):
-    return _unauthorized("Odjavljeni ste")
+    return _unauthorized("You have been logged out")
 
 @jwt.user_lookup_error_loader
 def _deleted_user(_header, _payload):
-    return _unauthorized("Nalog ne postoji")
+    return _unauthorized("Account does not exist")
 
 def role_required(*roles):
     def decorator(view):
@@ -45,7 +45,7 @@ def role_required(*roles):
         @jwt_required()
         def wrapper(*args, **kwargs):
             if current_user.role not in roles:
-                return {"error": "Nemate dozvolu za ovu akciju"}, 403
+                return {"error": "You do not have permission for this action"}, 403
             return view(*args, **kwargs)
         return wrapper
     return decorator

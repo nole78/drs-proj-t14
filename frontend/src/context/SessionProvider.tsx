@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { logout as logoutRequest } from '../api/auth'
 import type { UserRole } from '../dtos/user'
 import { decodeJwt, isExpired } from '../utils/jwt'
 import { tokenStorage } from '../utils/tokenStorage'
@@ -17,7 +18,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const login = useCallback((newToken: string) => tokenStorage.set(newToken), [])
 
   const logout = useCallback(() => {
-    // TODO: call the backend logout route (token blacklist) once it exists
+    // The request reads the token right now, so it can be cleared below without waiting.
+    // If the server can't be reached the user is still logged out locally.
+    logoutRequest().catch(() => {})
     tokenStorage.clear()
     // Cached data belongs to the user who logged out
     queryClient.clear()
