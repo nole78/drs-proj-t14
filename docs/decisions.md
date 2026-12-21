@@ -219,6 +219,10 @@ Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent 
 - Događaj se šalje tek posle uspešnog `commit`-a, da klijent nikad ne dobije obaveštenje o nečemu što nije sačuvano.
 - Frontend na događaj, i posle ponovnog povezivanja, poziva `invalidateQueries` za zahteve, umesto da sam menja keš. Podaci tako uvek dolaze sa servera, a događaj propušten dok veza nije radila ne pravi razliku.
 
+**Uloga posle odobrenja**
+- Backend proverava ulogu iz baze (`role_required`), pa je odobreni korisnik autor odmah. Frontend ulogu čita iz tokena, a stari token i dalje kaže `fisherman`.
+- Zato frontend na `verification_request:reviewed` sa statusom `accepted` poziva `POST /api/auth/token`: vraća novi token sa trenutnom ulogom iz baze (isti oblik kao login), a stari opoziva. Frontend novi token sačuva kroz `login()` iz `useSession`, bez ponovne prijave, i ponovo otvara WebSocket vezu, kao pri svakoj promeni tokena.
+
 **`async_mode = "threading"`**
 - Radi sa običnim Flask kodom, SQLAlchemy-jem i `threading` nitima (health servis) bez monkey patching-a, koji traže `eventlet` i `gevent`. WebSocket transport daje `simple-websocket`.
 - Backend se pokreće kroz `socketio.run(app)` (`run()` u `app.py`), a ne `app.run()`. Ispod je Werkzeug server, koji nije za produkciju: bez terminala (npr. u Docker-u) `socketio.run` odbija da se pokrene bez `allow_unsafe_werkzeug=True`, pa se server za deploy bira posebno.

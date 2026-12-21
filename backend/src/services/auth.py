@@ -114,6 +114,15 @@ def logout_token(payload: dict) -> None:
     ttl = max(1, int(payload["exp"] - time.time()))
     redis_client.set(f"blocklist:{payload['jti']}", 1, ex=ttl)
 
+def reissue_token(user: User, payload: dict) -> str:
+    """A new access token with the user's current role from the database; the old token is revoked.
+
+    The frontend reads the role from the token, so after a role change (an approved author request)
+    it swaps its token for this one instead of making the user log in again."""
+    token = _issue_token(user)
+    logout_token(payload)
+    return token
+
 
 def is_token_revoked(jti: str) -> bool:
     return redis_client.exists(f"blocklist:{jti}") == 1
