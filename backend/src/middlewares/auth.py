@@ -37,7 +37,7 @@ def _revoked_token(_header, _payload):
 
 @jwt.user_lookup_error_loader
 def _deleted_user(_header, _payload):
-    return _unauthorized("Invalid email or password")
+    return _unauthorized("Authentication required")
 
 def role_required(*roles):
     def decorator(view):
