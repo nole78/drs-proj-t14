@@ -1,0 +1,207 @@
+from dataclasses import dataclass
+
+from sqlalchemy import Select, func
+from sqlalchemy.orm import joinedload, load_only
+
+from models import (Badge, Fish, FishingLocation, LocationFavorite, LocationRating, User,
+                    location_badges, location_target_fish)
+from persistence import contains_text, db, serbian_order
+from services.location_validation import ID_MAX, parse_location_filters, validate_location
+
+# The map never pages: it asks for the visible area. Past this many results the client
+# gets truncated=True and tells the user to zoom in or narrow the search.
+LIST_LIMIT = 500
+
+
+class LocationError(Exception):
+    def __init__(self, message, status, fields=None):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+        self.fields = fields
+
+
+@dataclass
+class LocationSummary:
+    """One map marker: the location (only marker columns loaded) and its rating stats."""
+    location: FishingLocation
+    avg_rating: float | None
+    rating_count: int
+
+
+@dataclass
+class LocationDetails:
+    """Everything the detail page shows, loaded with explicit queries."""
+    location: FishingLocation
+    target_fish: list[Fish]
+    badges: list[Badge]
+    avg_rating: float | None
+    rating_count: int
+    favorite_count: int
+
+
+def active_locations() -> Select:
+    """Start of every location query: hides soft-deleted locations.
+
+    Used instead of a global filter (with_loader_criteria), so a query that does not start
+    here (author profile counts, admin report) is never filtered behind its author's back.
+    """
+    return db.select(FishingLocation).where(FishingLocation.deleted_at.is_(None))
+
+
+def _on_locations_changed() -> None:
+    """Runs after every create, update and delete.
+    Phase 6: clear the popular-locations cache here (spec: invalidate on location changes)."""
+
+
+def _rounded(average) -> float | None:
+    # Postgres avg() returns NUMERIC (Python Decimal), which Flask would send as a string
+    return round(float(average), 2) if average is not None else None
+
+
+def _not_found() -> LocationError:
+    return LocationError("Lokacija ne postoji", 404)
+
+
+def _check_id(location_id: int) -> None:
+    # Flask's <int:> accepts any size; an id the column can't hold can't exist
+    if location_id > ID_MAX:
+        raise _not_found()
+
+
+def _get_active(location_id: int) -> FishingLocation:
+    _check_id(location_id)
+    location = db.session.scalar(active_locations().where(FishingLocation.id == location_id))
+    if location is None:
+        raise _not_found()
+    return location
+
+
+def _get_owned(user: User, location_id: int) -> FishingLocation:
+    # Ownership only, not the role: an author who lost the role can still fix or delete
+    # what they posted. Checked before the body, so a stranger never learns validation details.
+    location = _get_active(location_id)
+    if location.author_id != user.id:
+        raise LocationError("Samo autor lokacije može da je izmeni ili obriše", 403)
+    return location
+
+
+def list_locations(args) -> tuple[list[LocationSummary], bool]:
+    filters, errors = parse_location_filters(args)
+    if errors:
+        raise LocationError("Neispravni filteri", 400, fields=errors)
+
+    ratings = (db.select(LocationRating.location_id,
+                         func.avg(LocationRating.value).label("avg_rating"),
+                         func.count().label("rating_count"))
+               .group_by(LocationRating.location_id)
+               .subquery())
+
+    query = (active_locations()
+             .outerjoin(ratings, ratings.c.location_id == FishingLocation.id)
+             .add_columns(ratings.c.avg_rating, func.coalesce(ratings.c.rating_count, 0))
+             # Markers need few columns; skip loading long texts for hundreds of rows
+             .options(load_only(FishingLocation.id, FishingLocation.name, FishingLocation.latitude,
+                                FishingLocation.longitude, FishingLocation.water_type,
+                                FishingLocation.difficulty))
+             .order_by(serbian_order(FishingLocation.name), FishingLocation.id)
+             .limit(LIST_LIMIT + 1))
+
+    if "bbox" in filters:
+        min_lon, min_lat, max_lon, max_lat = filters["bbox"]
+        query = query.where(FishingLocation.longitude.between(min_lon, max_lon),
+                            FishingLocation.latitude.between(min_lat, max_lat))
+    if filters["search"]:
+        query = query.where(contains_text(FishingLocation.name, filters["search"]))
+    if filters["water_type"]:
+        query = query.where(FishingLocation.water_type.in_(filters["water_type"]))
+    if filters["difficulty"]:
+        query = query.where(FishingLocation.difficulty.in_(filters["difficulty"]))
+    if filters["fish"]:
+        query = query.where(FishingLocation.target_fish.any(Fish.id.in_(filters["fish"])))
+    for code in filters["badge"]:
+        query = query.where(FishingLocation.badges.any(Badge.code == code))
+
+    rows = db.session.execute(query).all()
+    summaries = [LocationSummary(location, _rounded(average), count) for location, average, count in rows]
+    # One row more than the limit was asked for: if it came back, the result is cut off
+    return summaries[:LIST_LIMIT], len(summaries) > LIST_LIMIT
+
+
+def get_location(location_id: int) -> LocationDetails:
+    _check_id(location_id)
+    location = db.session.scalar(
+        active_locations()
+        .where(FishingLocation.id == location_id)
+        .options(joinedload(FishingLocation.author)))
+    if location is None:
+        raise _not_found()
+
+    target_fish = db.session.scalars(
+        db.select(Fish)
+        .join(location_target_fish, location_target_fish.c.fish_id == Fish.id)
+        .where(location_target_fish.c.location_id == location_id)
+        .order_by(serbian_order(Fish.name))).all()
+    badges = db.session.scalars(
+        db.select(Badge)
+        .join(location_badges, location_badges.c.badge_id == Badge.id)
+        .where(location_badges.c.location_id == location_id)
+        .order_by(serbian_order(Badge.name))).all()
+    average, rating_count = db.session.execute(
+        db.select(func.avg(LocationRating.value), func.count())
+        .where(LocationRating.location_id == location_id)).one()
+    favorite_count = db.session.scalar(
+        db.select(func.count())
+        .select_from(LocationFavorite)
+        .where(LocationFavorite.location_id == location_id))
+
+    return LocationDetails(location, list(target_fish), list(badges),
+                           _rounded(average), rating_count, favorite_count)
+
+
+def _validated(data) -> tuple[dict, list[Fish], list[Badge]]:
+    clean, errors = validate_location(data)
+    if errors:
+        raise LocationError("Neispravni podaci", 400, fields=errors)
+
+    fish_ids, badge_ids = clean.pop("fish_ids"), clean.pop("badge_ids")
+    fish = db.session.scalars(db.select(Fish).where(Fish.id.in_(fish_ids))).all() if fish_ids else []
+    badges = db.session.scalars(db.select(Badge).where(Badge.id.in_(badge_ids))).all() if badge_ids else []
+    for field, wanted, found in (("fish_ids", fish_ids, fish), ("badge_ids", badge_ids, badges)):
+        missing = sorted(set(wanted) - {row.id for row in found})
+        if missing:
+            errors[field] = "Ne postoji: " + ", ".join(map(str, missing))
+    if errors:
+        raise LocationError("Neispravni podaci", 400, fields=errors)
+    return clean, list(fish), list(badges)
+
+
+def create_location(author: User, data) -> LocationDetails:
+    fields, fish, badges = _validated(data)
+    # author_id comes from the token, never from the body
+    location = FishingLocation(**fields, author_id=author.id, target_fish=fish, badges=badges)
+    db.session.add(location)
+    db.session.commit()
+    _on_locations_changed()
+    return get_location(location.id)
+
+
+def update_location(user: User, location_id: int, data) -> LocationDetails:
+    location = _get_owned(user, location_id)
+    fields, fish, badges = _validated(data)
+    # PUT is a full replace: every field, and the fish and badge lists, are overwritten
+    for name, value in fields.items():
+        setattr(location, name, value)
+    location.target_fish = fish
+    location.badges = badges
+    db.session.commit()
+    _on_locations_changed()
+    return get_location(location.id)
+
+
+def delete_location(user: User, location_id: int) -> None:
+    location = _get_owned(user, location_id)
+    # Soft delete: the row stays, so ratings, catches and comments tied to it survive
+    location.deleted_at = func.now()
+    db.session.commit()
+    _on_locations_changed()

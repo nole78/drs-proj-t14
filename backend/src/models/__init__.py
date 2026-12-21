@@ -1,6 +1,6 @@
 # models/__init__.py
 from models.user import User, Gender, UserRole # than in other folders just: from models import User
-from models.fishing_locations import FishingLocation
+from models.fishing_locations import FishingLocation, WaterType, Season, TimeOfDay, Difficulty
 from models.fish import Fish
 from models.badge import Badge
 from models.verification_request import VerificationRequest
