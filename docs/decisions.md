@@ -178,3 +178,15 @@ Specifikacija: „Ostali korisnici mogu da ocene lokaciju ocenom na skali od jed
 - Ocene i omiljene imaju svoje fajlove (`services/location_ratings.py`, `services/location_favorites.py` i istoimene kontrolere), odvojeno od same lokacije, a URL-ovi ostaju pod `/api/locations`. Pomoćne funkcije koje dele sa lokacijama (`get_active_location`, `summary_query`, `load_summaries`, `on_locations_changed`) su javne (bez `_`), a zavisnost ide samo u jednom smeru: oni uvoze iz `locations.py`, nikad obrnuto, pa nema kružnog importa.
 - `LocationError` se vraća kao JSON u svim blueprint-ima (`app_errorhandler`, kao `ImageError`), jer ga bacaju i blueprint-i ocena i omiljenih.
 - Za profil autora (prosečna ocena) i izveštaj: ocene logički obrisanih lokacija ne treba računati, pa i ti upiti treba da kreću od `active_locations()`.
+
+## 2026-12-21 — Keš popularnih lokacija
+Specifikacija: „keširanje liste najpopularnijih lokacija (npr. po oceni ili broju omiljenih)“ i „Obavezno definisati TTL i strategiju invalidacije keša“.
+
+- `GET /api/locations/popular` vraća najviše 10 lokacija (kartica kao na mapi, plus `favorite_count`). Javna je kao mapa, pa je jedna lista za sve i jedan ključ u Redis-u (`locations:popular`).
+- Rangiranje je Bayesov prosek: svaka lokacija kreće sa 5 zamišljenih ocena jednakih proseku svih ocena na sajtu, pa `skor = (5 × prosek sajta + zbir ocena) / (5 + broj ocena)`. Tako jedna petica ne pobeđuje četrdeset ocena sa prosekom 4,8, što bi se desilo sa običnim prosekom. Pri istom skoru prednost ima lokacija sa više omiljenih. Omiljene nisu deo formule, jer bi za to trebalo izmisliti težinu (koliko zvezdica vredi jedna omiljena).
+- Lokacije bez ocena i logički obrisane lokacije nisu u listi, a ocene obrisanih lokacija se ne računaju ni u prosek sajta.
+- Strategija: cache-aside. Čitanje vraća listu iz Redis-a ili je računa iz baze i čuva. Svaka promena koja može da pomeri listu (dodavanje, izmena i brisanje lokacije, slika, ocena, omiljena) posle commit-a briše ključ (`on_locations_changed()` u `services/locations.py`), pa je sledeće čitanje sveže. Ključ se briše, a ne menja, da logika rangiranja postoji samo na jednom mestu.
+- TTL je 10 minuta i služi samo kao zaštita: ako brisanje ključa izostane ili ne uspe, zastarela lista nestaje najkasnije posle 10 minuta. Isto važi za retku trku u kojoj čitanje koje je počelo pre promene upiše staru listu posle brisanja.
+- Redis je samo keš, baza je izvor istine: ako Redis ne radi, lista se računa iz baze, a promene uspevaju (greška se upiše u log). Pomoćne funkcije su u `persistence/cache.py` (`cache_get`, `cache_set`, `cache_delete`) i nikad ne bacaju grešku.
+- Testovi koriste `fakeredis` (Redis u memoriji): fixture `fake_redis` u `tests/conftest.py` svakom testu daje prazan Redis, nikad razvojni.
+- Za top listu autora (izveštaj): briše je ista vrsta promena (ocene i lokacije), pa njen ključ treba dodati u `on_locations_changed()`, umesto da se pravi nova kuka.
