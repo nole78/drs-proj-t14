@@ -43,8 +43,9 @@ export function LocationMap({ locations, selectedId, onViewChange, onHover, onSe
   const containerRef = useRef<HTMLDivElement>(null)
   const { map, supported } = useMapLibre(containerRef, {
     bounds: SERBIA_LNG_LAT_BOUNDS,
-    // More room at the top, where the search and filter pills float over the map
-    fitBoundsOptions: { padding: { top: 90, bottom: 30, left: 30, right: 30 } },
+    // Serbia, Kosovo included, as large as the window allows. A little room at the top, where the
+    // search and filter pills float; the pills are transparent between them, so the map shows through.
+    fitBoundsOptions: { padding: { top: 72, bottom: 8, left: 12, right: 12 } },
     minZoom: 3,
     maxZoom: 17,
   })
