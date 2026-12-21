@@ -7,6 +7,6 @@ export function getFieldErrors(error: unknown): Record<string, string> {
 }
 
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.status === 0 ? 'Server unavailable' : error.message
-  return 'An error occurred'
+  if (error instanceof ApiError) return error.status === 0 ? 'Server nije dostupan' : error.message
+  return 'Došlo je do greške'
 }

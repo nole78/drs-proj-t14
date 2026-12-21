@@ -35,7 +35,7 @@ def _find_by_email(email) -> User | None:
     return db.session.scalar(db.select(User).where(func.lower(User.email) == email))
 
 def _email_taken() -> AuthError:
-    return AuthError("Email already in use", 409, fields={"email": "Email already in use"})
+    return AuthError("Imejl adresa se već koristi", 409, fields={"email": "Imejl adresa se već koristi"})
 
 def _issue_token(user: User) -> str:
     return create_access_token(identity=str(user.id), additional_claims={"role": user.role.value})
@@ -45,15 +45,25 @@ def _field_errors(error: ValidationError) -> dict[str, str]:
     fields = {}
     for item in error.errors():
         field = str(item["loc"][0]) if item["loc"] else "body"
-        # pydantic puts "Value error, " in front of the message of our own validators
-        fields.setdefault(field, item["msg"].removeprefix("Value error, "))
+        message = item["msg"].removeprefix("Value error, ")
+        if message == "Field required":
+            message = "Obavezno polje"
+        elif message.startswith("String should have at least "):
+            message = message.replace("String should have at least ", "Najmanje ").replace(" characters", " karaktera")
+        elif message.startswith("String should have at most "):
+            message = message.replace("String should have at most ", "Najviše ").replace(" characters", " karaktera")
+        elif message == "Input should be a valid date":
+            message = "Neispravan datum"
+        elif field == "gender" and message.startswith("Input should be"):
+            message = "Neispravna vrednost pola"
+        fields.setdefault(field, message)
     return fields
 
 def register_user(data) -> tuple[str, User]:
     try:
         dto = RegisterRequestDTO.model_validate(data if isinstance(data, dict) else {})
     except ValidationError as e:
-        raise AuthError("Invalid input data", 400, fields=_field_errors(e))
+        raise AuthError("Neispravni podaci", 400, fields=_field_errors(e))
     if _find_by_email(dto.email):
         raise _email_taken()
 
@@ -70,16 +80,16 @@ def register_user(data) -> tuple[str, User]:
 
 def _blocked(seconds) -> AuthError:
     minutes = max(1, -(-seconds // 60))
-    return AuthError(f"Too many failed login attempts. Please try again in {minutes} minutes.",
+    return AuthError(f"Previše neuspelih pokušaja prijave. Pokušajte ponovo za {minutes} minuta.",
                      429, retry_after=seconds)
 
 def login_user(data) -> tuple[str, User]:
     data = data if isinstance(data, dict) else {}
     email, password = data.get("email"), data.get("password")
     if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
-        raise AuthError("Email and password are required", 400)
+        raise AuthError("Imejl adresa i lozinka su obavezni", 400)
     if not _is_storable_text(email) or not _is_storable_text(password):
-        raise AuthError("Must not contain nul character or invalid unicode", 400)
+        raise AuthError("Sadrži nevažeći znak", 400)
     email = email.strip().lower()
 
     max_attempts = current_app.config["LOGIN_MAX_ATTEMPTS"]

@@ -25,19 +25,19 @@ const EMPTY: Form = {
 function validate(form: Form): Errors {
     const errors: Errors = {}
     for (const field of ['name', 'surname', 'state', 'street', 'street_number'] as const) {
-        if (!form[field].trim()) errors[field] = 'Required field'
+        if (!form[field].trim()) errors[field] = 'Obavezno polje'
     }
 
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errors.email = 'Invalid email'
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errors.email = 'Neispravna imejl adresa'
 
-    if (form.password !== form.confirm_password) errors.confirm_password = 'Passwords must match'
+    if (form.password !== form.confirm_password) errors.confirm_password = 'Lozinke se moraju podudarati'
 
     const birth = new Date(form.date_of_birth)
     if (!form.date_of_birth || birth >= new Date() || birth.getFullYear() < 1900) {
-        errors.date_of_birth = 'Invalid date of birth'
+        errors.date_of_birth = 'Neispravan datum rođenja'
     }
 
-    if (!form.gender) errors.gender = 'Choose your gender'
+    if (!form.gender) errors.gender = 'Izaberite pol'
 
     return errors
 }
@@ -70,7 +70,7 @@ export function RegisterPage() {
 
     return (
         <div className="mx-auto flex w-full max-w-sm flex-col gap-4 p-4">
-            <h1 className="text-2xl font-semibold">Registration</h1>
+            <h1 className="text-2xl font-semibold">Registracija</h1>
             <form className="flex flex-col gap-3" onSubmit={handleSubmit} noValidate>
                 <FormField label="Ime" {...bind('name')} />
                 <FormField label="Prezime" {...bind('surname')} />
