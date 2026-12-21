@@ -32,8 +32,8 @@ function validate(form: Form): Errors {
 
     if (form.password !== form.confirm_password) errors.confirm_password = 'Lozinke se moraju podudarati'
 
-    const birth = new Date(form.date_of_birth)
-    if (!form.date_of_birth || birth >= new Date() || birth.getFullYear() < 1900) {
+    const today = new Date().toLocaleDateString('sv')
+    if (!form.date_of_birth || form.date_of_birth >= today || form.date_of_birth < '1900-01-01') {
         errors.date_of_birth = 'Neispravan datum rođenja'
     }
 
