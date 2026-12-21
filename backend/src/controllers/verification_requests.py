@@ -25,7 +25,8 @@ def create():
 @verification_request_bp.get("")
 @role_required(UserRole.ADMIN)
 def list_out():
-   verification_requests = list_requests(VerificationStatus.PENDING)
+   status = request.args.get("status")
+   verification_requests = list_requests(status)
    return {"data": [VerificationRequestDTO.from_verification_request(r) for r in verification_requests]}
 
 @verification_request_bp.post("/<int:request_id>/approve")

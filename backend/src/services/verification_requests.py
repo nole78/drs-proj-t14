@@ -53,11 +53,16 @@ def create_request(user_id) -> VerificationRequest :
     return verification_request
 
 #return all the requests to the admin GET
-def list_requests(status=None) -> list[VerificationRequest]:
+def list_requests(status) -> list[VerificationRequest]:
     query = db.select(VerificationRequest).order_by(VerificationRequest.created_at.desc())
-    if status is not None:
-        query = query.where(VerificationRequest.status == status)
     
+    if status is not None:
+        try:
+            status = VerificationStatus(status)
+        except ValueError:
+            raise VerificationError("Nepoznat status zahteva", 400)
+        query = query.where(VerificationRequest.status == status)
+
     return db.session.scalars(query).all()
 
 def _get_pending(request_id) -> VerificationRequest:

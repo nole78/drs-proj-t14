@@ -122,7 +122,7 @@ def test_image_change_committed_meanwhile_is_not_left_behind(app, upload_dir, lo
 
     db.session.expire_all()
     final_key = db.session.get(FishingLocation, location_id).image_path
-    files = {str(path.relative_to(upload_dir)) for path in upload_dir.rglob("*.webp")}
+    files = {path.relative_to(upload_dir).as_posix() for path in upload_dir.rglob("*.webp")}
     # A's image was replaced (or removed) by B, so its file must be gone: no orphan
     assert a_key not in files
     assert files == ({final_key} if final_key else set())
