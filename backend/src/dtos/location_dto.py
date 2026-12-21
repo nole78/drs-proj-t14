@@ -20,7 +20,8 @@ class LocationAuthorDTO:
 
 @dataclass
 class LocationSummaryDTO:
-    """One map marker (GET /api/locations)."""
+    """One map marker (GET /api/locations) and one favorites card.
+    badges are codes only, sorted; the client shows the icon and takes the name from GET /api/badges."""
     id: int
     name: str
     latitude: float
@@ -29,6 +30,7 @@ class LocationSummaryDTO:
     difficulty: str
     avg_rating: float | None
     rating_count: int
+    badges: list[str]
 
     @classmethod
     def from_summary(cls, summary) -> "LocationSummaryDTO":
@@ -40,7 +42,8 @@ class LocationSummaryDTO:
                    water_type=location.water_type.value,
                    difficulty=location.difficulty.value,
                    avg_rating=summary.avg_rating,
-                   rating_count=summary.rating_count)
+                   rating_count=summary.rating_count,
+                   badges=sorted(badge.code for badge in location.badges))
 
 
 @dataclass
