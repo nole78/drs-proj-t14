@@ -9,7 +9,9 @@ const DIFFICULTIES = new Set<string>(Object.values(Difficulty))
 // The map's filters live in the address (?water_type=lake&fish=3), with the same names the backend
 // uses: a reload or a shared link shows the same map, and Back undoes a filter.
 // Unknown values are dropped instead of being sent to the backend for a 400.
-export function useLocationFilters(): [LocationFilters, (next: LocationFilters) => void] {
+export type SetFilters = (next: LocationFilters, options?: { replace?: boolean }) => void
+
+export function useLocationFilters(): [LocationFilters, SetFilters] {
   const [params, setParams] = useSearchParams()
 
   const filters = useMemo<LocationFilters>(
@@ -23,16 +25,17 @@ export function useLocationFilters(): [LocationFilters, (next: LocationFilters) 
     [params],
   )
 
-  const setFilters = useCallback(
-    (next: LocationFilters) => {
+  const setFilters = useCallback<SetFilters>(
+    (next, { replace = false } = {}) => {
       const query = new URLSearchParams()
       if (next.search) query.set('search', next.search)
       next.water_type.forEach((value) => query.append('water_type', value))
       next.difficulty.forEach((value) => query.append('difficulty', value))
       next.fish.forEach((value) => query.append('fish', String(value)))
       next.badge.forEach((value) => query.append('badge', value))
-      // Typing in the search box replaces the entry instead of adding one per letter
-      setParams(query, { replace: true })
+      // Each filter change is a history entry, so Back undoes it. replace is for changes that
+      // shouldn't pile up entries, like each letter typed into a search that is already running.
+      setParams(query, { replace })
     },
     [setParams],
   )

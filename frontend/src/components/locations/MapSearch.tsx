@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LocationSummaryDTO } from '../../dtos/location'
 import { Icon } from '../ui/Icon'
 import { BadgeList } from './BadgeList'
@@ -31,12 +31,19 @@ export function MapSearch({ value, onSearch, onOpenMenu, results, truncated, loa
     setText(value)
   }
 
+  // The page passes a new onSearch on every render (a hover, a finished fetch); read from a ref, it
+  // can't restart the timer below
+  const onSearchRef = useRef(onSearch)
+  useEffect(() => {
+    onSearchRef.current = onSearch
+  })
+
   // One request after typing stops, not one per letter
   useEffect(() => {
     if (text.trim() === value) return
-    const timer = setTimeout(() => onSearch(text.trim()), DEBOUNCE_MS)
+    const timer = setTimeout(() => onSearchRef.current(text.trim()), DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [text, value, onSearch])
+  }, [text, value])
 
   return (
     <div className="w-full sm:w-[22rem]">

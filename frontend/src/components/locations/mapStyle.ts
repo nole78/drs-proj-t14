@@ -235,6 +235,9 @@ export const MAP_STYLE: StyleSpecification = {
   ],
 }
 
+// Up to this zoom, pins close together merge into a numbered circle
+export const CLUSTER_MAX_ZOOM = 12
+
 export const PIN_COLOR = BRAND_700
 export const PIN_SELECTED_COLOR = '#d9480f'
 

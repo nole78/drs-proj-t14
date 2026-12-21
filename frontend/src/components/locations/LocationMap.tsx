@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Bbox } from '../../api/locations'
 import type { LocationSummaryDTO } from '../../dtos/location'
 import { useMapLibre } from '../../hooks/useMapLibre'
-import { addPinImages, SERBIA_LNG_LAT_BOUNDS } from './mapStyle'
+import { addPinImages, CLUSTER_MAX_ZOOM, SERBIA_LNG_LAT_BOUNDS } from './mapStyle'
 
 export type LocationMapProps = {
   locations: LocationSummaryDTO[]
@@ -75,7 +75,7 @@ export function LocationMap({ locations, selectedId, onViewChange, onHover, onSe
         data: toGeoJson(locationsRef.current),
         cluster: true,
         clusterRadius: 44,
-        clusterMaxZoom: 12,
+        clusterMaxZoom: CLUSTER_MAX_ZOOM,
         // Lets a pin be found by its location id (feature-state for hover, selection)
         promoteId: 'id',
       })

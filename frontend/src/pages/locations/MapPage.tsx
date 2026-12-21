@@ -8,6 +8,7 @@ import { LocationMap } from '../../components/locations/LocationMap'
 import { LocationPreviewCard } from '../../components/locations/LocationPreviewCard'
 import { MapFilterPills } from '../../components/locations/MapFilterPills'
 import { MapSearch } from '../../components/locations/MapSearch'
+import { CLUSTER_MAX_ZOOM } from '../../components/locations/mapStyle'
 import { PopularMenu } from '../../components/locations/PopularMenu'
 import { Icon } from '../../components/ui/Icon'
 import type { LocationSummaryDTO, PopularLocationDTO } from '../../dtos/location'
@@ -78,8 +79,13 @@ export function MapPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Past the zoom where pins still cluster, so the picked pin is drawn on its own (orange)
   const flyTo = (location: { id: number; latitude: number; longitude: number }) => {
-    map?.flyTo({ center: [location.longitude, location.latitude], zoom: Math.max(map.getZoom(), 11), duration: 1200 })
+    map?.flyTo({
+      center: [location.longitude, location.latitude],
+      zoom: Math.max(map.getZoom(), CLUSTER_MAX_ZOOM + 1),
+      duration: 1200,
+    })
     setSelectedId(location.id)
   }
   const pickSearchResult = (location: LocationSummaryDTO) => {
@@ -114,10 +120,15 @@ export function MapPage() {
         <div className="pointer-events-auto flex w-full flex-wrap items-start gap-2">
           <MapSearch
             value={filters.search}
-            onSearch={(search) => setFilters({ ...filters, search })}
+            // A new search is one Back step; editing a running one replaces it instead of adding a step per letter
+            onSearch={(search) =>
+              setFilters({ ...filters, search }, { replace: filters.search !== '' && search !== '' })
+            }
             onOpenMenu={() => setDrawerOpen(true)}
-            results={searching ? pins : null}
-            truncated={searching && truncated}
+            // Until the search answers, list.data is still the previous list (keepPreviousData): the
+            // area's pins or an older search. Those aren't this search's results, so it shows as loading.
+            results={searching ? (list.isPlaceholderData ? [] : pins) : null}
+            truncated={searching && !list.isPlaceholderData && truncated}
             loading={list.isFetching}
             onPick={pickSearchResult}
           />
