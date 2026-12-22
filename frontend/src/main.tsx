@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 import { queryClient } from './api/queryClient'
+import { VerificationEvents } from './components/verification/VerificationEvents'
 import { SessionProvider } from './context/SessionProvider'
 import { SocketProvider } from './context/SocketProvider'
 import './index.css'
@@ -13,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <SocketProvider>
+          <VerificationEvents />
           <RouterProvider router={router} />
         </SocketProvider>
       </SessionProvider>

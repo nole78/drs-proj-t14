@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { approve, create, deny, list, mine } from '../api/verificationRequests'
-import { VerificationStatus, type VerificationRequestDTO } from '../dtos/verificationRequest'
+import { VerificationStatus } from '../dtos/verificationRequest'
 import { UserRole } from '../dtos/user'
 import { useRefreshToken } from './useAuth'
 import { useSession } from './useSession'
@@ -53,21 +54,32 @@ export function useDenyVerificationRequest() {
   })
 }
 
-// Live updates over the WebSocket (docs/decisions.md, 2026-12-21). Mount it once, while logged in.
+// Live updates over the WebSocket (docs/decisions.md, 2026-12-21). Mounted once for the whole app
+// (components/verification/VerificationEvents.tsx), so every page hears them, the map included.
 // Events and reconnects only invalidate the cache, so the data always comes from the server.
 export function useVerificationRequestEvents() {
-  const { claims } = useSession()
-  const refreshToken = useRefreshToken()
   const invalidate = useInvalidateVerificationRequests()
 
   useSocketEvent('connect', invalidate)
   useSocketEvent('verification_request:created', invalidate)
-  useSocketEvent<VerificationRequestDTO>('verification_request:reviewed', (request) => {
-    invalidate()
-    // The fisherman just became an author: their token still says fisherman
-    const isMine = claims !== null && String(request.requester_id) === claims.sub
-    if (isMine && request.status === VerificationStatus.ACCEPTED && claims.role === UserRole.FISHERMAN) {
-      refreshToken.mutate()
-    }
-  })
+  useSocketEvent('verification_request:reviewed', invalidate)
+}
+
+// A fisherman whose latest request was accepted is already an author on the backend, but their
+// token still says fisherman. Swaps it once, whether the decision arrived live (the event refetches
+// the requests) or while no tab was open (the requests load on the next visit).
+export function useAuthorRoleSync() {
+  const { token, claims } = useSession()
+  const isFisherman = claims?.role === UserRole.FISHERMAN
+  const mine = useMyVerificationRequests(isFisherman)
+  const { mutate: refreshToken } = useRefreshToken()
+  const accepted = isFisherman && mine.data?.[0]?.status === VerificationStatus.ACCEPTED
+  // The token already swapped (or tried), so a failed swap is not retried in a loop
+  const swappedToken = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!accepted || !token || swappedToken.current === token) return
+    swappedToken.current = token
+    refreshToken()
+  }, [accepted, token, refreshToken])
 }

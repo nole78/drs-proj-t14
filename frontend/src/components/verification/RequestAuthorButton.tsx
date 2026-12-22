@@ -9,7 +9,7 @@ type Notice = { kind: 'success' | 'error'; text: string; id: number }
 
 // The plus beside the envelope, for fishermen only: sends a request for the author role.
 // It stays while the request waits; clicking it again only says that one is already pending.
-export function RequestAuthorButton() {
+export function RequestAuthorButton({ floating = false }: { floating?: boolean }) {
   const mine = useMyVerificationRequests()
   const createRequest = useCreateVerificationRequest()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -41,7 +41,7 @@ export function RequestAuthorButton() {
         disabled={createRequest.isPending}
         aria-label="Zatraži ulogu autora"
         title="Zatraži ulogu autora"
-        className={`${ICON_BUTTON} text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50 hover:ring-brand-300 disabled:opacity-50 motion-safe:active:scale-95`}
+        className={`${ICON_BUTTON} ${floating ? 'bg-white shadow-md' : ''} text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50 hover:ring-brand-300 disabled:opacity-50 motion-safe:active:scale-95`}
       >
         <svg viewBox="0 0 24 24" aria-hidden className="size-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
           <path d="M12 5v14M5 12h14" />

@@ -1,5 +1,5 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from 'react'
+import { useState, type SyntheticEvent } from 'react'
 import { VerificationStatus, type VerificationRequestDTO } from '../../dtos/verificationRequest'
 import { UserRole } from '../../dtos/user'
 import { useSession } from '../../hooks/useSession'
@@ -10,18 +10,18 @@ import {
 } from '../../hooks/useVerificationRequests'
 import { getErrorMessage } from '../../utils/apiError'
 import { seenRequestStorage } from '../../utils/seenRequestStorage'
+import { Dropdown } from '../ui/Dropdown'
 import { VerificationRequestCard } from './VerificationRequestCard'
 import { BUTTON, ICON_BUTTON } from './verificationStyles'
 
-// The envelope in the navbar. Admin: all author requests, filtered by status, with the number
-// of pending ones on the badge. Fisherman and author: all their own requests, read only,
+// The envelope in the navbar and on the map. Admin: all author requests, filtered by status, with
+// the number of pending ones on the badge. Fisherman and author: all their own requests, read only,
 // with a badge when a decision on the latest one arrives that they have not opened yet.
-export function VerificationInbox() {
+// The panel is the shared Dropdown: under the envelope on wider screens, a bottom sheet on phones.
+export function VerificationInbox({ floating = false }: { floating?: boolean }) {
   const { claims } = useSession()
   const isAdmin = claims?.role === UserRole.ADMIN
   const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const panelId = useId()
 
   const pending = useVerificationRequests(VerificationStatus.PENDING, isAdmin)
   const mine = useMyVerificationRequests(!isAdmin)
@@ -33,85 +33,63 @@ export function VerificationInbox() {
 
   // Opening or closing the panel marks the current decision as seen, also one that arrived while
   // it was open; while it is open the badge is hidden anyway
-  function markSeen() {
+  function handleOpenChange(next: boolean) {
+    setOpen(next)
     if (!decision || !claims || decision === seen) return
     seenRequestStorage.set(claims.sub, decision)
     setSeen(decision)
   }
 
-  function toggle() {
-    markSeen()
-    setOpen((o) => !o)
-  }
-
-  const close = useEffectEvent(() => {
-    markSeen()
-    setOpen(false)
-  })
-
   const count = isAdmin ? (pending.data?.length ?? 0) : !open && decision !== null && decision !== seen ? 1 : 0
-
-  // A click outside or Escape closes the panel
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) close()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
   const label = isAdmin ? 'Zahtevi za ulogu autora' : 'Moj zahtev za ulogu autora'
+  const title = isAdmin ? 'Zahtevi za autore' : 'Moji zahtevi'
 
   return (
-    // On phones the panel spans the header (the nearest positioned box), from sm up it hangs under the envelope
-    <div ref={rootRef} className="sm:relative">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={count > 0 ? `${label}, novih: ${count}` : label}
-        title={label}
-        className={`${ICON_BUTTON} ${open ? 'bg-brand-50 text-brand-700' : 'text-ink/70 hover:bg-brand-50 hover:text-brand-700'}`}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden className="size-[1.35rem]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="5" width="18" height="14" rx="2.5" />
-          <path d="m4 7 8 6 8-6" />
-        </svg>
-        {count > 0 && (
-          <span
-            aria-hidden
-            className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-[0.7rem] leading-none font-extrabold text-white ring-2 ring-white motion-safe:animate-[rise_0.4s_var(--ease-out-soft)_both]"
-          >
-            {count > 9 ? '9+' : count}
-          </span>
-        )}
-      </button>
-
-      {open && (
-        <section
-          id={panelId}
-          aria-label={label}
-          className="absolute inset-x-3 top-full z-10 mt-2 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_24px_48px_-24px_rgb(12_36_56/0.45)] ring-1 ring-brand-100 sm:inset-x-auto sm:right-0 sm:mt-3 sm:w-[26rem] motion-safe:animate-[rise_0.3s_var(--ease-out-soft)_both]"
+    <Dropdown
+      title={title}
+      align="right"
+      onOpenChange={handleOpenChange}
+      trigger={({ open: isOpen, toggle, ...aria }) => (
+        <button
+          type="button"
+          onClick={toggle}
+          {...aria}
+          aria-label={count > 0 ? `${label}, novih: ${count}` : label}
+          title={label}
+          className={`${ICON_BUTTON} ${floating ? 'shadow-md' : ''} ${
+            isOpen ? 'bg-brand-50 text-brand-700' : `${floating ? 'bg-white' : ''} text-ink/70 hover:bg-brand-50 hover:text-brand-700`
+          }`}
         >
-          <header className="border-b border-brand-50 px-5 pt-5 pb-4">
-            <h2 className="text-lg font-extrabold tracking-[-0.02em] text-ink">{isAdmin ? 'Zahtevi za autore' : 'Moji zahtevi'}</h2>
+          <svg viewBox="0 0 24 24" aria-hidden className="size-[1.35rem]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+          {count > 0 && (
+            <span
+              aria-hidden
+              className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-[0.7rem] leading-none font-extrabold text-white ring-2 ring-white motion-safe:animate-[rise_0.4s_var(--ease-out-soft)_both]"
+            >
+              {count > 9 ? '9+' : count}
+            </span>
+          )}
+        </button>
+      )}
+    >
+      {() => (
+        <section aria-label={label} className="sm:w-[26rem]">
+          <header className="px-2 pb-3 sm:px-3 sm:pt-2">
+            {/* On phones the bottom sheet already shows the title */}
+            <h2 className="hidden text-lg font-extrabold tracking-[-0.02em] text-ink sm:block">{title}</h2>
             <p className="text-sm text-muted">
               {isAdmin ? 'Ribolovci koji žele da dodaju lokacije.' : 'Vaši zahtevi za ulogu autora, najnoviji prvi.'}
             </p>
           </header>
-          <div className="max-h-[min(32rem,70vh)] overflow-y-auto px-5 py-4">
+          <div className="px-1 pb-2 sm:px-3 sm:pb-3">
             {isAdmin ? <AdminRequests /> : <MyRequests query={mine} canCreate={claims?.role === UserRole.FISHERMAN} />}
           </div>
         </section>
       )}
-    </div>
+    </Dropdown>
   )
 }
 

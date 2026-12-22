@@ -11,6 +11,7 @@ import { MapSearch } from '../../components/locations/MapSearch'
 import { CLUSTER_MAX_ZOOM } from '../../components/locations/mapStyle'
 import { PopularMenu } from '../../components/locations/PopularMenu'
 import { Icon } from '../../components/ui/Icon'
+import { VerificationNav } from '../../components/verification/VerificationNav'
 import type { LocationSummaryDTO, PopularLocationDTO } from '../../dtos/location'
 import { UserRole } from '../../dtos/user'
 import { useLocationFilters } from '../../hooks/useLocationFilters'
@@ -116,7 +117,7 @@ export function MapPage() {
       )}
 
       {/* Top: search and filters on the left, the account on the right */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-3 pr-28 sm:p-4 sm:pr-32">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-3 pr-28 sm:p-4 sm:pr-44">
         <div className="pointer-events-auto flex w-full flex-wrap items-start gap-2">
           <MapSearch
             value={filters.search}
@@ -139,7 +140,9 @@ export function MapPage() {
           </div>
         </div>
       </div>
-      <div className="absolute top-3 right-3 z-20 sm:top-4 sm:right-4">
+      {/* On phones a column under the account circle, so the search keeps its width */}
+      <div className="absolute top-3 right-3 z-20 flex flex-col-reverse items-center gap-1.5 sm:top-4 sm:right-4 sm:flex-row">
+        <VerificationNav floating />
         <AccountMenu />
       </div>
 

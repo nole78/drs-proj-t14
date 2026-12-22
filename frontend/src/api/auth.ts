@@ -6,4 +6,4 @@ export const login = (body: LoginRequestDTO) => api.post<LoginResponseDTO>("/api
 export const logout = () => api.post<null>("/api/auth/logout");
 // New token with the role currently in the database; the old one is revoked
 export const refreshToken = () => api.post<LoginResponseDTO>("/api/auth/token");
-export const getMe =() => api.get<LoginResponseDTO>("/api/auth/me");
+export const getMe = () => api.get<LoginResponseDTO>("/api/auth/me");
