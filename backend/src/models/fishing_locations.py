@@ -78,3 +78,4 @@ class FishingLocation(db.Model):
     target_fish: Mapped[list["Fish"]] = relationship(secondary="location_target_fish", back_populates="locations", passive_deletes=True)
     author: Mapped["User | None"] = relationship(back_populates="locations")
     badges: Mapped[list["Badge"]] = relationship(secondary="location_badges", back_populates="locations", passive_deletes=True)
+    comments: Mapped[list["LocationComment"]] = relationship(back_populates="location", passive_deletes=True)

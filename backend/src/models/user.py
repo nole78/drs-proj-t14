@@ -50,3 +50,4 @@ class User(db.Model):
                                                                               passive_deletes=True)
     verification_reviews: Mapped[list["VerificationRequest"]] = relationship(back_populates="reviewer",
                                                                              foreign_keys="VerificationRequest.reviewer_id")
+    catches: Mapped[list["Catch"]] = relationship(back_populates="fisherman", passive_deletes=True)
