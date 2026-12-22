@@ -3,7 +3,8 @@
 Contract (issue #16):
 - only a fisherman can send a request; at most one pending request per user -> 409
 - an admin approves (the requester becomes an author) or denies (a reason is required -> 400 without one)
-- /me returns the user's latest request or null (fisherman and author only)
+- /me returns the user's latest request or null, /me/all all of their requests, newest first
+  (fisherman and author only)
 - after approval POST /api/auth/token swaps the token for one with the author role; the old one is revoked
 - only an admin lists requests; ?status=pending|accepted|denied filters them, no status returns all,
   an unknown status -> 400
@@ -205,6 +206,40 @@ def test_author_sees_the_accepted_request_and_admin_has_no_own_request(client):
 
     assert (data["id"], data["status"]) == (request_id, "accepted")
     assert client.get(f"{URL}/me", headers=auth_header(admin)).status_code == 403
+
+
+def test_my_requests_are_empty_without_any(client):
+    response = client.get(f"{URL}/me/all", headers=auth_header(make_user(UserRole.FISHERMAN)))
+
+    assert response.status_code == 200
+    assert response.get_json()["data"] == []
+
+
+def test_my_requests_are_all_mine_newest_first(client):
+    fisherman = make_user(UserRole.FISHERMAN)
+    admin = make_user(UserRole.ADMIN)
+    first_id = send_request(client, fisherman).get_json()["data"]["id"]
+    client.post(f"{URL}/{first_id}/deny", headers=auth_header(admin), json={"reason": "Nedovoljno podataka"})
+    second_id = send_request(client, fisherman).get_json()["data"]["id"]
+    send_request(client, make_user(UserRole.FISHERMAN))  # someone else's
+
+    data = client.get(f"{URL}/me/all", headers=auth_header(fisherman)).get_json()["data"]
+
+    assert [(r["id"], r["status"]) for r in data] == [(second_id, "pending"), (first_id, "denied")]
+    assert data[1]["reason"] == "Nedovoljno podataka"
+
+
+def test_author_still_sees_their_requests_and_admin_has_none(client):
+    fisherman = make_user(UserRole.FISHERMAN)
+    admin = make_user(UserRole.ADMIN)
+    request_id = send_request(client, fisherman).get_json()["data"]["id"]
+    client.post(f"{URL}/{request_id}/approve", headers=auth_header(admin))
+    db.session.expire_all()
+
+    data = client.get(f"{URL}/me/all", headers=auth_header(db.session.get(User, fisherman.id))).get_json()["data"]
+
+    assert [(r["id"], r["status"]) for r in data] == [(request_id, "accepted")]
+    assert client.get(f"{URL}/me/all", headers=auth_header(admin)).status_code == 403
 
 
 # After approval the old token still says "fisherman": the frontend reads the role from the token,
