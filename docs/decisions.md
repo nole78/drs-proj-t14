@@ -133,7 +133,7 @@ Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, 
 ## 2026-12-21 — Upiti nad lokacijama kroz `active_locations()`
 Svaki upit nad lokacijama počinje od `active_locations()` iz `services/locations.py`, koji već preskače obrisane lokacije (`deleted_at IS NULL`).
 
-- Globalni filter (`with_loader_criteria`, kao `HasQueryFilter` u EF Core) je odbačen: menja svaki upit u sesiji, pa bi tiho promenio i upite drugih članova tima (profil autora, izveštaj, ulovi) i učitavanje relacija.
+- Globalni filter se ne koristi za lokacije: njihovi upiti i dalje eksplicitno kreću od `active_locations()`. Generički ORM filter postoji za modele koji eksplicitno naslede `SoftDeleteMixin`, ali ga trenutno ne nasleđuje nijedan model (vidi odluku od 2026-12-22).
 - Ko piše novi upit nad lokacijama (popularne, profil autora, izveštaj), kreće od `active_locations()` (`from services import active_locations`).
 - Funkcija je u `services/`, a ne u `persistence/`: `persistence/__init__.py` bi morao da uvozi modele, a modeli uvoze `persistence`, pa bi nastao kružni import koji zavisi od redosleda uvoza.
 
@@ -230,6 +230,29 @@ Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent 
 **Redis kao message queue**
 - `SOCKETIO_MESSAGE_QUEUE` je `REDIS_URL`: događaji idu kroz Redis, pa emit radi i kad backend ima više procesa, i iz zasebnog procesa koji nije web server (npr. worker). Bez queue-a bi događaj stigao samo do klijenata povezanih na isti proces.
 - Testovi rade bez queue-a (`SOCKETIO_MESSAGE_QUEUE = None` u `tests/conftest.py`), jer `socketio.test_client` ne radi sa njim. Zato je to posebno podešavanje, a ne isti `REDIS_URL`, koji testovi i dalje koriste za crnu listu tokena.
+
+## 2026-12-22 — Dnevnik ulova čuva zapis pri brisanju lokacije ili ribe
+Svaki red u `catch` predstavlja jedan ulov korisnika. `user_id` je obavezan, dok su `location_id` i `fish_id` nullable i koriste `ON DELETE SET NULL`.
+
+- Fizičko brisanje lokacije ili vrste ribe ne briše ulov ni njegove mere i datum. Lokacije se inače soft-delete-uju, pa veza ulova sa lokacijom ostaje sačuvana.
+- Ako se vrsta ribe fizički obriše, zapis ulova ostaje, ali više ne prikazuje naziv vrste. Ne čuvamo kopiju naziva u `catch`; opciona slika može pomoći da se ulov prepozna, ali nije uslov za čuvanje zapisa.
+- Slika ulova je opciona, u skladu sa specifikacijom. Ulov bez slike je i dalje potpun zapis sa vrstom ribe (dok ta vrsta postoji), težinom, dužinom i datumom.
+- Brisanje korisničkog naloga briše njegove ulove (`user_id` sa `ON DELETE CASCADE`), jer su oni deo njegovog ličnog dnevnika.
+- Indeks na `location_id` podržava listu i pronalaženje rekordnog ulova za lokaciju; indeks na `user_id` podržava dnevnik konkretnog korisnika.
+
+## 2026-12-22 — Jedan komentar po korisniku i lokaciji
+`location_comments` ima složeni primarni ključ `(location_id, author_id)`, pa korisnik može imati najviše jedan komentar na lokaciji. Ponovno slanje komentara menja postojeći zapis, umesto da pravi novi.
+
+- `created_at` ostaje vreme prvog komentara, a `edited_at` označava da je komentar menjan. Servis koji menja komentar mora eksplicitno da postavi `edited_at`.
+- Brisanje lokacije ili korisnika fizički briše njihove komentare (`ON DELETE CASCADE`). Lokacije se uobičajeno soft-delete-uju, pa komentari ostaju uz njih.
+- Ograničenje na jedan komentar je odluka proizvoda; specifikacija traži mogućnost ostavljanja komentara, ali ne propisuje koliko komentara jedan korisnik može ostaviti na istoj lokaciji.
+
+## 2026-12-22 — ORM filter za soft-delete modele
+SQLAlchemy `do_orm_execute` listener iz `models/soft_delete.py` dodaje `deleted_at IS NULL` svim ORM `SELECT` upitima za modele koji naslede `SoftDeleteMixin`, uključujući relacije i alias-e. Mixin i filter su pripremljeni, ali ih trenutno ne koristi nijedan model.
+
+- Privilegovani upit može uključiti obrisane redove sa `execution_options(include_deleted=True)`.
+- Filter ne pretvara `DELETE` u soft-delete; servis mora eksplicitno da postavi `deleted_at`. Raw SQL i bulk operacije ne dobijaju automatski ORM filter.
+- Korisnici se trenutno fizički brišu; `users` nema `deleted_at` kolonu niti je obuhvaćen filterom. Lokacije i dalje koriste `active_locations()`.
 
 ## 2026-12-21 — Oznake na pinovima mape
 - Svaki pin u `GET /api/locations` (i kartica u listi omiljenih) ima `badges`: šifre oznaka, sortirane (`["free", "night_fishing"]`). Kartica na hover odmah prikazuje ikonice oznaka, bez novog zahteva.
