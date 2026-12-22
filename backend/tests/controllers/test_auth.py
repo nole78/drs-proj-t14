@@ -136,3 +136,26 @@ def test_block_is_per_email(client, user_data):
     assert login(client).status_code == 429
     assert login(client, email="drugi@example.com").status_code == 401
 
+
+#logout and protected routes
+
+
+def test_logout_revokes_the_token(client, user_data):
+    register(client, user_data)
+    headers = bearer(client)
+    assert client.get(ME, headers=headers).status_code == 200
+    assert client.post(LOGOUT, headers=headers).status_code == 204
+    assert client.get(ME, headers=headers).status_code == 401
+
+
+def test_logout_does_not_revoke_other_tokens(client, user_data):
+    register(client, user_data)
+    first, second = bearer(client), bearer(client)
+    client.post(LOGOUT, headers=first)
+    assert client.get(ME, headers=second).status_code == 200
+
+
+def test_missing_or_invalid_token_returns_401(client):
+    assert client.get(ME).status_code == 401
+    assert client.get(ME, headers={"Authorization": "Bearer abc"}).status_code == 401
+    assert client.post(LOGOUT).status_code == 401
