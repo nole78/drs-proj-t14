@@ -130,6 +130,7 @@ export function MapPage() {
             results={searching ? (list.isPlaceholderData ? [] : pins) : null}
             truncated={searching && !list.isPlaceholderData && truncated}
             loading={list.isFetching}
+            error={searching && list.isError}
             onPick={pickSearchResult}
           />
           <div className="flex flex-wrap items-center gap-2 sm:pt-1">

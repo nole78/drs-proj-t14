@@ -13,6 +13,8 @@ export type MapSearchProps = {
   results: LocationSummaryDTO[] | null
   truncated: boolean
   loading: boolean
+  // The search request failed (results is then empty, but that doesn't mean nothing matched)
+  error: boolean
   onPick: (location: LocationSummaryDTO) => void
 }
 
@@ -20,15 +22,17 @@ const DEBOUNCE_MS = 300
 
 // The search box at the top left, Google Maps style: ☰ for the menu, the text field, and the
 // results underneath while there is a search. The search covers all of Serbia, not only the view.
-export function MapSearch({ value, onSearch, onOpenMenu, results, truncated, loading, onPick }: MapSearchProps) {
+export function MapSearch({ value, onSearch, onOpenMenu, results, truncated, loading, error, onPick }: MapSearchProps) {
   const [text, setText] = useState(value)
 
   // A change from outside (Back, a cleared filter) shows in the box. Adjusted while rendering,
   // the way React recommends, instead of in an effect that would render twice.
+  // The box's own search coming back (trimmed) is skipped: it would drop the space after
+  // "Dunav " while the user is still typing.
   const [shownValue, setShownValue] = useState(value)
   if (value !== shownValue) {
     setShownValue(value)
-    setText(value)
+    if (text.trim() !== value) setText(value)
   }
 
   // The page passes a new onSearch on every render (a hover, a finished fetch); read from a ref, it
@@ -84,7 +88,9 @@ export function MapSearch({ value, onSearch, onOpenMenu, results, truncated, loa
 
       {results && (
         <div className="mt-2 max-h-[min(60svh,28rem)] overflow-y-auto rounded-2xl bg-white p-2 shadow-[0_8px_30px_-8px_rgb(12_36_56/0.35)]">
-          {loading && results.length === 0 ? (
+          {error ? (
+            <p className="px-3 py-3 text-sm text-muted">Pretraga trenutno nije dostupna. Pokušajte ponovo.</p>
+          ) : loading && results.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted">Pretraga…</p>
           ) : results.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted">Nema lokacija sa tim nazivom.</p>

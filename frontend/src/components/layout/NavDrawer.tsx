@@ -22,7 +22,8 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
   }, [open, onClose])
 
   return (
-    <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
+    // inert while closed: nothing inside it can be focused, clicked or read out
+    <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} inert={!open}>
       <div
         className={`absolute inset-0 bg-ink/30 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
@@ -52,7 +53,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
                 to={link.to}
                 end
                 onClick={onClose}
-                tabIndex={open ? 0 : -1}
                 className={({ isActive }) =>
                   `flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${
                     isActive ? 'bg-brand-50 text-brand-700' : 'text-ink/80 hover:bg-brand-50/60 hover:text-ink'
@@ -72,7 +72,6 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               <span className="text-sm text-muted">{ROLE_LABELS[claims.role]}</span>
               <button
                 type="button"
-                tabIndex={open ? 0 : -1}
                 onClick={() => {
                   onClose()
                   logout()
@@ -84,7 +83,7 @@ export function NavDrawer({ open, onClose }: NavDrawerProps) {
               </button>
             </div>
           ) : (
-            <NavLink to="/login" onClick={onClose} tabIndex={open ? 0 : -1} className="font-semibold text-brand-700">
+            <NavLink to="/login" onClick={onClose} className="font-semibold text-brand-700">
               Prijavi se
             </NavLink>
           )}
