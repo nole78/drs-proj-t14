@@ -78,3 +78,61 @@ def test_register_lone_surrogate_in_any_text_field_returns_400_on_that_field(cli
         assert response.status_code == 400, field
         assert field in response.get_json()["fields"], field
 
+
+#login
+
+
+def test_login_returns_token_with_role_and_user(client, user_data):
+    register(client, user_data)
+    response = login(client)
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert decode_token(data["access_token"])["role"] == "fisherman"
+    assert data["user"]["email"] == "pera@example.com"
+
+
+def test_login_wrong_password_and_unknown_email_give_the_same_answer(client, user_data):
+    register(client, user_data)
+    wrong_password = login(client, password="pogresna")
+    unknown_email = login(client, email="nepoznat@example.com")
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert wrong_password.get_json() == unknown_email.get_json()
+
+
+def test_login_without_email_or_password_returns_400(client):
+    assert client.post(LOGIN, json={}).status_code == 400
+    assert client.post(LOGIN, json={"email": "pera@example.com"}).status_code == 400
+
+
+def test_login_nul_character_or_lone_surrogate_is_a_400_not_a_server_error(client, user_data):
+    register(client, user_data)
+    assert login(client, email="pera@example.com\x00").status_code == 400
+    assert login(client, password="lozinka123\x00").status_code == 400
+    credentials = {"email": "pera@example.com", "password": "x"}
+    assert raw_json(client, LOGIN, credentials, "email", "pera@example.com\\ud800").status_code == 400
+    assert raw_json(client, LOGIN, credentials, "password", "x\\ud800").status_code == 400
+
+
+def test_login_is_blocked_after_three_failures_even_with_the_right_password(client, user_data):
+    register(client, user_data)
+    assert [login(client, password="pogresna").status_code for _ in range(3)] == [401, 401, 429]
+    blocked = login(client)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+
+
+def test_successful_login_resets_the_failure_counter(client, user_data):
+    register(client, user_data)
+    login(client, password="pogresna")
+    login(client, password="pogresna")
+    assert login(client).status_code == 200
+    assert [login(client, password="pogresna").status_code for _ in range(2)] == [401, 401]
+
+
+def test_block_is_per_email(client, user_data):
+    register(client, user_data)
+    for _ in range(3):
+        login(client, password="pogresna")
+    assert login(client).status_code == 429
+    assert login(client, email="drugi@example.com").status_code == 401
+
