@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { useSession } from '../../hooks/useSession'
+import { VerificationNav } from '../verification/VerificationNav'
 import { BrandLogo } from '../home/BrandLogo'
 import { HOME_ROUTES } from '../home/homeContent'
 import { ButtonLink } from '../ui/ButtonLink'
@@ -68,42 +69,46 @@ export function Navbar() {
           ))}
         </ul>
 
-        <div className="ml-auto hidden items-center gap-2 md:flex">
-          {claims ? (
-            <button
-              type="button"
-              onClick={logout}
-              className="min-h-11 rounded-full px-4 font-semibold text-ink/70 transition-colors hover:text-ink"
-            >
-              Odjavi se
-            </button>
-          ) : (
-            <>
-              <Link
-                to={HOME_ROUTES.login}
-                className="inline-flex min-h-11 items-center rounded-full px-4 font-semibold text-ink/75 transition-colors hover:text-brand-700"
-              >
-                Prijavi se
-              </Link>
-              <ButtonLink to={HOME_ROUTES.register}>Pridruži se</ButtonLink>
-            </>
-          )}
-        </div>
+        <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+          <VerificationNav />
 
-        <button
-          type="button"
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-expanded={menuOpen}
-          aria-controls="app-menu"
-          aria-label={menuOpen ? 'Zatvori meni' : 'Otvori meni'}
-          className="ml-auto grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-brand-50 md:hidden"
-        >
-          <span aria-hidden className="relative block h-3.5 w-5">
-            <span className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ${menuOpen ? 'top-1.5 rotate-45' : 'top-0'}`} />
-            <span className={`absolute top-1.5 left-0 h-0.5 w-5 rounded-full bg-current transition-opacity duration-200 ${menuOpen ? 'opacity-0' : ''}`} />
-            <span className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ${menuOpen ? 'top-1.5 -rotate-45' : 'top-3'}`} />
-          </span>
-        </button>
+          <div className="hidden items-center gap-2 md:flex">
+            {claims ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="min-h-11 rounded-full px-4 font-semibold text-ink/70 transition-colors hover:text-ink"
+              >
+                Odjavi se
+              </button>
+            ) : (
+              <>
+                <Link
+                  to={HOME_ROUTES.login}
+                  className="inline-flex min-h-11 items-center rounded-full px-4 font-semibold text-ink/75 transition-colors hover:text-brand-700"
+                >
+                  Prijavi se
+                </Link>
+                <ButtonLink to={HOME_ROUTES.register}>Pridruži se</ButtonLink>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="app-menu"
+            aria-label={menuOpen ? 'Zatvori meni' : 'Otvori meni'}
+            className="grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-brand-50 md:hidden"
+          >
+            <span aria-hidden className="relative block h-3.5 w-5">
+              <span className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ${menuOpen ? 'top-1.5 rotate-45' : 'top-0'}`} />
+              <span className={`absolute top-1.5 left-0 h-0.5 w-5 rounded-full bg-current transition-opacity duration-200 ${menuOpen ? 'opacity-0' : ''}`} />
+              <span className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ${menuOpen ? 'top-1.5 -rotate-45' : 'top-3'}`} />
+            </span>
+          </button>
+        </div>
       </nav>
 
       <div

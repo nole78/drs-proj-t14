@@ -87,7 +87,7 @@ Access token koji izdaje backend (flask-jwt-extended) ima sledeća polja. Tip na
 
 Posledice:
 - Klijent ulogu iz tokena koristi samo za prikaz i preusmeravanje (`ProtectedRoute`). Backend ulogu proverava sam na svakoj zaštićenoj ruti.
-- Uloga u tokenu može da zastari: kad administrator odobri zahtev za autora, stari token i dalje kaže `fisherman` dok se korisnik ponovo ne prijavi. Ako to bude smetalo, dodaje se ruta koja izdaje novi token ili vraća trenutnog korisnika (`/api/auth/me`).
+- Uloga u tokenu može da zastari: kad administrator odobri zahtev za autora, stari token i dalje kaže `fisherman`. Frontend ga zato menja kroz `POST /api/auth/token` (vidi „WebSocket: sobe i događaji“, Uloga posle odobrenja).
 
 ## 2026-12-21 — Logičko brisanje lokacija (`deleted_at`)
 Brisanje lokacije postavlja `fishing_locations.deleted_at` na trenutno vreme, umesto da obriše red. `NULL` znači da je lokacija aktivna.
@@ -221,7 +221,15 @@ Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent 
 
 **Uloga posle odobrenja**
 - Backend proverava ulogu iz baze (`role_required`), pa je odobreni korisnik autor odmah. Frontend ulogu čita iz tokena, a stari token i dalje kaže `fisherman`.
-- Zato frontend na `verification_request:reviewed` sa statusom `accepted` poziva `POST /api/auth/token`: vraća novi token sa trenutnom ulogom iz baze (isti oblik kao login), a stari opoziva. Frontend novi token sačuva kroz `login()` iz `useSession`, bez ponovne prijave, i ponovo otvara WebSocket vezu, kao pri svakoj promeni tokena.
+- Zato frontend poziva `POST /api/auth/token` kad je poslednji zahtev ribolovca odobren, a token i dalje kaže `fisherman` (`useAuthorRoleSync`): vraća novi token sa trenutnom ulogom iz baze (isti oblik kao login), a stari opoziva. Frontend novi token sačuva kroz `login()` iz `useSession`, bez ponovne prijave, i ponovo otvara WebSocket vezu, kao pri svakoj promeni tokena.
+- Provera ide preko liste zahteva, a ne samo preko događaja `verification_request:reviewed`: događaj osveži listu, pa se token menja odmah, a ribolovac koji nije imao otvoren tab kad je zahtev odobren dobije nov token pri sledećem otvaranju aplikacije.
+
+**Zahtevi na frontendu**
+- Nema posebne stranice: zahtevi su u panelu koji se otvara iz navbara i sa mape (koverta, `components/verification/`), pa su dostupni sa svake stranice. Na telefonu se panel otvara odozdo, kao ostali meniji (`ui/Dropdown`).
+- Događaje sluša `VerificationEvents`, montiran jednom u `main.tsx`, a ne navbar: tako stižu na svakoj stranici, i na mapi, koja nema navbar.
+- Administrator bira status (svi, na čekanju, odobreni, odbijeni) i klikne „Pretraži“. Pretraga uvek pita server (`invalidateQueries`), iako su podaci u kešu sveži 30 s.
+- Ribolovac i autor vide sve svoje zahteve, samo za čitanje: `GET /api/verification-requests/me/all`, najnoviji prvi (`/me` i dalje vraća samo poslednji). Ribolovac zahtev šalje dugmetom „+“ pored koverte; dok zahtev čeka, dugme samo javlja grešku. Kad dobije ulogu autora, dugme nestaje.
+- Broj na koverti: administratoru broj zahteva na čekanju (iz baze, pa ostaje i posle osvežavanja stranice), korisniku 1 dok ne otvori odluku o poslednjem zahtevu. Šta je video pamti se u `localStorage` po korisniku (`utils/seenRequestStorage.ts`), jer to nije podatak sa servera; zato se na drugom uređaju ista odluka ponovo označi.
 
 **`async_mode = "threading"`**
 - Radi sa običnim Flask kodom, SQLAlchemy-jem i `threading` nitima (health servis) bez monkey patching-a, koji traže `eventlet` i `gevent`. WebSocket transport daje `simple-websocket`.

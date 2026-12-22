@@ -4,7 +4,7 @@ from flask_jwt_extended import current_user
 from dtos import VerificationRequestDTO
 from middlewares import role_required
 from models.user import UserRole
-from services import VerificationError, create_request, list_requests, approve_request, deny_request, me_request
+from services import VerificationError, create_request, list_requests, approve_request, deny_request, me_request, my_requests
 
 verification_request_bp= Blueprint("verification_request", __name__, url_prefix="/api/verification-requests")
 
@@ -49,3 +49,9 @@ def me():
     if verification_request is None:
         return {"data": None}
     return {"data": VerificationRequestDTO.from_verification_request(verification_request)}
+
+@verification_request_bp.get("/me/all")
+@role_required(UserRole.FISHERMAN, UserRole.AUTHOR)
+def me_all():
+    verification_requests = my_requests(current_user.id)
+    return {"data": [VerificationRequestDTO.from_verification_request(r) for r in verification_requests]}

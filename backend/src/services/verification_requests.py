@@ -106,4 +106,12 @@ def me_request(user_id) -> VerificationRequest | None:
     _verify_user(user_id)
     verification_request = _find_latest_by_user(user_id)
     return verification_request
+
+#all requests of one user, newest first
+def my_requests(user_id) -> list[VerificationRequest]:
+    _verify_user(user_id)
+    query = (db.select(VerificationRequest)
+             .where(VerificationRequest.requester_id == user_id)
+             .order_by(VerificationRequest.created_at.desc(), VerificationRequest.id.desc()))
+    return db.session.scalars(query).all()
     

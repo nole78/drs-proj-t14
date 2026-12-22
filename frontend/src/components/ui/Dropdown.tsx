@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
 import { Icon } from './Icon'
 
@@ -11,28 +11,36 @@ export type DropdownProps = {
   title: string
   align?: 'left' | 'right'
   className?: string
+  // Called whenever the panel opens or closes, however that happens
+  onOpenChange?: (open: boolean) => void
 }
 
 // A button that opens a panel. On wider screens the panel floats under the button and closes
 // on Escape and on a click outside. On phones it is a bottom sheet over a dimmed page instead,
 // where a small floating panel would be cramped or cut off.
-export function Dropdown({ trigger, children, title, align = 'left', className = '' }: DropdownProps) {
-  const [open, setOpen] = useState(false)
+export function Dropdown({ trigger, children, title, align = 'left', className = '', onOpenChange }: DropdownProps) {
+  const [open, setOpenState] = useState(false)
   const isPhone = useMediaQuery(PHONE_QUERY)
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
   const titleId = useId()
 
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const close = () => setOpen(false)
+  // For the document listeners below, so they always call the latest onOpenChange
+  const closeFromListener = useEffectEvent(close)
 
   // Floating panel only: the sheet has its own backdrop and Escape handling
   useEffect(() => {
     if (!open || isPhone) return
     const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(event.target as Node)) closeFromListener()
     }
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && closeFromListener()
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -61,7 +69,7 @@ export function Dropdown({ trigger, children, title, align = 'left', className =
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
-      {trigger({ open, toggle: () => setOpen((value) => !value), 'aria-expanded': open, 'aria-controls': panelId })}
+      {trigger({ open, toggle: () => setOpen(!open), 'aria-expanded': open, 'aria-controls': panelId })}
       {open &&
         (isPhone ? (
           // The browser's own modal <dialog>: it sits above everything on the map, keeps focus
