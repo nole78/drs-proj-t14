@@ -6,7 +6,7 @@ from persistence import db
 
 
 class Catch(db.Model):
-    __tablename__ = "catch"
+    __tablename__ = "catches"
 
     # Constraints
     __table_args__ = (
