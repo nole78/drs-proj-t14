@@ -15,7 +15,8 @@ from models import LocationFavorite, UserRole
 from persistence import db
 from tests.helpers.factories import auth_header, favorite, make_location, make_user, rate
 
-SUMMARY_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficulty", "avg_rating", "rating_count"}
+SUMMARY_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficulty", "avg_rating", "rating_count",
+                  "badges"}
 
 
 def put_favorite(client, location_id, user):

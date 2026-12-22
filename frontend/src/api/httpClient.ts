@@ -32,23 +32,31 @@ function errorMessage(res: Response, body: unknown): string {
   return res.statusText || `HTTP ${res.status}`
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const token = tokenStorage.get()
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData (a file upload) goes as it is: the browser sets the multipart Content-Type with its boundary
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const res = await fetch(API_URL + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
   const parsed = await parseBody(res)
 
   if (!res.ok) {
     // The token we sent is expired or blacklisted: end the session.
     // Without a token, 401 is a normal answer (e.g. wrong password on login).
-    if (res.status === 401 && token) tokenStorage.clear()
+    if (res.status === 401 && token) {
+      tokenStorage.clear()
+      // A read of a public page (a location, the map) works without a token, so it is asked
+      // once more as a visitor instead of failing for someone whose old token is still saved.
+      // Pages that need a login get a 401 again and handle it as before.
+      if (method === 'GET' && !retried) return request<T>(method, path, body, true)
+    }
     throw new ApiError(res.status, parsed, errorMessage(res, parsed))
   }
   return (parsed as ApiResponse<T> | null)?.data as T

@@ -6,10 +6,12 @@ Contract (spec "Upravljanje ribolovnim lokacijama", plus the team decisions in d
 - others can read it, rate it and add it to favorites (reading is public)
 - a deleted location disappears everywhere (soft delete: the row stays)
 - the map asks for the visible rectangle (bbox), capped at LIST_LIMIT results
+- every marker carries its badge codes, so the hover card shows them without another request
 - search by name ignores case and Serbian diacritics
 - the popular list is public (ranking and cache: tests/services/test_popular_locations.py)
 """
 import pytest
+from sqlalchemy import event
 
 from models import Difficulty, FishingLocation, User, UserRole, WaterType
 from persistence import db
@@ -17,14 +19,16 @@ from services import LIST_LIMIT
 from tests.helpers.factories import (auth_header, favorite, location_payload, make_badge, make_fish,
                                      make_location, make_user, rate)
 
-SUMMARY_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficulty", "avg_rating", "rating_count"}
+SUMMARY_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficulty", "avg_rating", "rating_count",
+                  "badges"}
 DETAIL_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "recommended_seasons",
                  "recommended_times_of_day", "recommended_trip_length_hours", "difficulty",
                  "recommended_fisherman_count", "gear_and_baits", "technique", "image_url", "target_fish",
                  "badges", "author", "avg_rating", "rating_count", "favorite_count", "my_rating", "is_favorite",
                  "created_at"}
 
-POPULAR_FIELDS = SUMMARY_FIELDS | {"favorite_count"}
+POPULAR_FIELDS = {"id", "name", "latitude", "longitude", "water_type", "difficulty", "avg_rating", "rating_count",
+                  "favorite_count"}
 
 
 def list_names(client, query: str = "") -> list[str]:
@@ -47,6 +51,46 @@ def test_list_is_public_and_returns_marker_fields(client):
     assert set(data["items"][0]) == SUMMARY_FIELDS
     assert data["items"][0]["water_type"] == "river"
     assert data["items"][0]["difficulty"] == "beginner"
+
+
+def test_markers_carry_their_badge_codes(client):
+    author = make_user(UserRole.AUTHOR)
+    night, free = make_badge("night_fishing"), make_badge("free")
+    make_location(author, name="Sa oznakama", badges=[night, free])
+    make_location(author, name="Bez oznaka")
+
+    items = client.get("/api/locations").get_json()["data"]["items"]
+
+    # Codes only, sorted, so the same badges always come in the same order
+    assert {item["name"]: item["badges"] for item in items} == {"Sa oznakama": ["free", "night_fishing"],
+                                                                "Bez oznaka": []}
+
+
+def count_queries(client, url: str) -> int:
+    statements = []
+
+    def remember(*_args):
+        statements.append(1)
+
+    engine = db.engine
+    event.listen(engine, "before_cursor_execute", remember)
+    try:
+        assert client.get(url).status_code == 200
+    finally:
+        event.remove(engine, "before_cursor_execute", remember)
+    return len(statements)
+
+
+def test_badges_do_not_add_a_query_per_marker(client):
+    author = make_user(UserRole.AUTHOR)
+    badges = [make_badge("night_fishing"), make_badge("free")]
+    make_location(author, name="Prva", badges=badges)
+    one_marker = count_queries(client, "/api/locations")
+
+    for number in range(10):
+        make_location(author, name=f"Lokacija {number}", badges=badges)
+
+    assert count_queries(client, "/api/locations") == one_marker
 
 
 def test_list_is_empty_when_there_are_no_locations(client):
