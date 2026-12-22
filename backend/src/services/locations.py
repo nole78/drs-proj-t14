@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from sqlalchemy import Select, func
-from sqlalchemy.orm import joinedload, load_only
+from sqlalchemy.orm import joinedload, load_only, selectinload
 
 from models import (Badge, Fish, FishingLocation, LocationFavorite, LocationRating, User,
                     location_badges, location_target_fish)
@@ -105,7 +105,8 @@ def _get_owned(user: User, location_id: int) -> FishingLocation:
 def summary_query() -> Select:
     """Active locations with their rating stats, loading only what a summary card shows
     (the map list and the favorites list).
-    Rows are (location, avg_rating, rating_count); see load_summaries."""
+    Rows are (location, avg_rating, rating_count); see load_summaries.
+    Badge codes come in one extra query for all rows (selectinload), not one query per marker."""
     ratings = (db.select(LocationRating.location_id,
                          func.avg(LocationRating.value).label("avg_rating"),
                          func.count().label("rating_count"))
@@ -115,7 +116,7 @@ def summary_query() -> Select:
     return (active_locations()
             .outerjoin(ratings, ratings.c.location_id == FishingLocation.id)
             .add_columns(ratings.c.avg_rating, func.coalesce(ratings.c.rating_count, 0))
-            .options(load_only(*SUMMARY_FIELDS)))
+            .options(load_only(*SUMMARY_FIELDS), selectinload(FishingLocation.badges).load_only(Badge.code)))
 
 
 def load_summaries(query: Select) -> list[LocationSummary]:

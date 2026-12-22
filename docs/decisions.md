@@ -253,3 +253,9 @@ Svaki red u `catch` predstavlja jedan ulov korisnika. `user_id` je obavezan, dok
 - Privilegovani upit može uključiti obrisane redove sa `execution_options(include_deleted=True)`.
 - Filter ne pretvara `DELETE` u soft-delete; servis mora eksplicitno da postavi `deleted_at`. Raw SQL i bulk operacije ne dobijaju automatski ORM filter.
 - Ostali modeli ne dobijaju filter dok eksplicitno ne naslede mixin. Lokacije i dalje koriste `active_locations()`.
+## 2026-12-21 — Oznake na pinovima mape
+- Svaki pin u `GET /api/locations` (i kartica u listi omiljenih) ima `badges`: šifre oznaka, sortirane (`["free", "night_fishing"]`). Kartica na hover odmah prikazuje ikonice oznaka, bez novog zahteva.
+- Šalju se samo šifre. Ikonicu bira frontend po šifri (`BadgeIcon`, sa opštom ikonicom za šifru koju ne poznaje), a naziv za tooltip uzima iz `GET /api/badges`, koji se učita jednom i kešira.
+- Oznake svih pinova stižu jednim dodatnim upitom (`selectinload`), a ne upitom po pinu; test proverava da broj upita ne raste sa brojem lokacija.
+- Ostalo za karticu (slika i detalji) frontend učitava na hover preko `GET /api/locations/<id>`, sa istim query ključem kao stranica lokacije, pa je otvaranje stranice posle toga trenutno.
+- Lista popularnih ostaje bez oznaka: na mapi služi kao spisak naziva koji vode do pina, a pin oznake već ima.
