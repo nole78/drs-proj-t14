@@ -1,4 +1,5 @@
 from persistence import db
+from models.soft_delete import SoftDeleteMixin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import String, DateTime, func, Date, Index, text
 from enum import Enum
@@ -17,7 +18,7 @@ class Gender(Enum):
     FEMALE = "female"
     OTHER = "other"
 
-class User(db.Model):
+class User(SoftDeleteMixin, db.Model):
     # No need for __init__ SQLAlchemy adds init with named arguments by default
     # Example: user = User(email="example@example.com")
     # Table name is necessary

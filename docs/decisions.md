@@ -133,7 +133,7 @@ Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, 
 ## 2026-12-21 — Upiti nad lokacijama kroz `active_locations()`
 Svaki upit nad lokacijama počinje od `active_locations()` iz `services/locations.py`, koji već preskače obrisane lokacije (`deleted_at IS NULL`).
 
-- Globalni filter (`with_loader_criteria`, kao `HasQueryFilter` u EF Core) je odbačen: menja svaki upit u sesiji, pa bi tiho promenio i upite drugih članova tima (profil autora, izveštaj, ulovi) i učitavanje relacija.
+- Globalni filter se ne koristi za lokacije: njihovi upiti i dalje eksplicitno kreću od `active_locations()`. Za druge modele koristi se samo ako eksplicitno naslede `SoftDeleteMixin` (vidi odluku od 2026-12-22).
 - Ko piše novi upit nad lokacijama (popularne, profil autora, izveštaj), kreće od `active_locations()` (`from services import active_locations`).
 - Funkcija je u `services/`, a ne u `persistence/`: `persistence/__init__.py` bi morao da uvozi modele, a modeli uvoze `persistence`, pa bi nastao kružni import koji zavisi od redosleda uvoza.
 
@@ -246,3 +246,10 @@ Svaki red u `catch` predstavlja jedan ulov korisnika. `user_id` je obavezan, dok
 - `created_at` ostaje vreme prvog komentara, a `edited_at` označava da je komentar menjan. Servis koji menja komentar mora eksplicitno da postavi `edited_at`.
 - Brisanje lokacije ili korisnika fizički briše njihove komentare (`ON DELETE CASCADE`). Lokacije se uobičajeno soft-delete-uju, pa komentari ostaju uz njih.
 - Ograničenje na jedan komentar je odluka proizvoda; specifikacija traži mogućnost ostavljanja komentara, ali ne propisuje koliko komentara jedan korisnik može ostaviti na istoj lokaciji.
+
+## 2026-12-22 — ORM filter za soft-delete modele
+`User` nasleđuje `SoftDeleteMixin`, a SQLAlchemy `do_orm_execute` dodaje `deleted_at IS NULL` svim ORM `SELECT` upitima koji učitavaju takve modele, uključujući relacije i alias-e.
+
+- Privilegovani upit može uključiti obrisane redove sa `execution_options(include_deleted=True)`.
+- Filter ne pretvara `DELETE` u soft-delete; servis mora eksplicitno da postavi `deleted_at`. Raw SQL i bulk operacije ne dobijaju automatski ORM filter.
+- Ostali modeli ne dobijaju filter dok eksplicitno ne naslede mixin. Lokacije i dalje koriste `active_locations()`.
