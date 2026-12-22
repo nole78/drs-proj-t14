@@ -7,6 +7,7 @@ import { FavoritesPage } from './pages/locations/FavoritesPage'
 import { PageLoading } from './components/ui/PageLoading'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { UserRole } from './dtos/user'
+import { RegisterPage } from './pages/auth/RegisterPage'
 
 // Protected routes go inside a ProtectedRoute layout route, e.g.:
 //   { element: <ProtectedRoute />, children: [...] }                 // any logged-in user
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
         hydrateFallbackElement: <PageLoading />,
         lazy: async () => ({ Component: (await import('./pages/locations/LocationDetailPage')).LocationDetailPage }),
       },
+      { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
