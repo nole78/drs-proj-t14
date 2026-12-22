@@ -18,7 +18,7 @@ import { Icon, type IconName } from '../../components/ui/Icon'
 import { PageLoading } from '../../components/ui/PageLoading'
 import type { LocationDTO } from '../../dtos/location'
 import { useSetFavorite } from '../../hooks/useFavorites'
-import { useDeleteLocation, useLocation } from '../../hooks/useLocations'
+import { useDeleteLocation, useForgetLocation, useLocation } from '../../hooks/useLocations'
 import { useRateLocation, useRemoveRating } from '../../hooks/useRating'
 import { useSession } from '../../hooks/useSession'
 import { getErrorMessage } from '../../utils/apiError'
@@ -234,6 +234,7 @@ function ViewerActions({ location }: { location: LocationDTO }) {
 function OwnerActions({ location }: { location: LocationDTO }) {
   const navigate = useNavigate()
   const remove = useDeleteLocation()
+  const forget = useForgetLocation()
   const [confirming, setConfirming] = useState(false)
 
   return (
@@ -268,7 +269,11 @@ function OwnerActions({ location }: { location: LocationDTO }) {
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
           remove.mutate(location.id, {
-            onSuccess: () => navigate('/locations', { replace: true }),
+            // navigate resolves once the map is showing, so this page can't refetch the location
+            onSuccess: async () => {
+              await navigate('/locations', { replace: true })
+              forget(location.id)
+            },
           })
         }
       >

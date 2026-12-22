@@ -65,15 +65,29 @@ export function useUpdateLocation(id: number) {
 
 export function useDeleteLocation() {
   const queryClient = useQueryClient()
-  const invalidate = useInvalidateLocations()
   return useMutation({
     mutationFn: deleteLocation,
-    // The deleted location's own page is dropped, not refetched: it would only answer 404
-    onSuccess: (_data, id) => {
-      queryClient.removeQueries({ queryKey: locationKeys.detail(id) })
-      return invalidate()
-    },
+    // Everything but the deleted location's own page: that page is still on screen until the
+    // redirect, and refetching it would flash the 404 page. It is dropped by useForgetLocation
+    // once the page is gone.
+    onSuccess: (_data, id) =>
+      queryClient.invalidateQueries({
+        queryKey: locationKeys.all,
+        predicate: (query) => !isDetailOf(query.queryKey, id),
+      }),
   })
+}
+
+// Drops a deleted location's page from the cache, so Back to it asks the backend (404) instead
+// of showing it. Call it after leaving that page, or its query would refetch at once.
+export function useForgetLocation() {
+  const queryClient = useQueryClient()
+  return (id: number) => queryClient.removeQueries({ queryKey: locationKeys.detail(id) })
+}
+
+function isDetailOf(queryKey: readonly unknown[], id: number) {
+  const [, kind, keyId] = queryKey
+  return kind === 'detail' && keyId === id
 }
 
 export function useUploadLocationImage() {
