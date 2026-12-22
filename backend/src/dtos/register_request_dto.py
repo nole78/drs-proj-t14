@@ -28,26 +28,26 @@ class RegisterRequestDTO(BaseModel):
     @classmethod
     def _no_nul_character(cls, value):
         if isinstance(value, str) and "\x00" in value:
-            raise ValueError("Must not contain nul character")
+            raise ValueError("Ne sme da sadrži NUL znak")
         return value
 
     @field_validator("email")
     @classmethod
     def _check_email(cls, value: str) -> str:
         if not EMAIL_PATTERN.match(value):
-            raise ValueError("Invalid email address")
+            raise ValueError("Neispravna imejl adresa")
         return value
 
     @field_validator("date_of_birth", mode="before")
     @classmethod
     def _date_must_be_text(cls, value):
         if not isinstance(value, str):
-            raise ValueError("Invalid date of birth")
+            raise ValueError("Neispravan datum rođenja")
         return value.strip()
 
     @field_validator("date_of_birth")
     @classmethod
     def _check_date(cls, value: date) -> date:
         if not date(1900, 1, 1) <= value < date.today():
-            raise ValueError("Invalid date of birth")
+            raise ValueError("Neispravan datum rođenja")
         return value
