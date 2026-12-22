@@ -4,8 +4,9 @@ import { Link } from 'react-router'
 export type ButtonLinkProps = {
   to: string
   children: ReactNode
-  /** primary: filled blue; secondary: outlined, for light grounds; light: white, for blue grounds */
-  variant?: 'primary' | 'secondary' | 'light'
+  /** primary: filled blue; secondary: outlined, for light grounds; light: white, for blue grounds;
+   *  outlineLight: outlined in white, the second button on a blue ground */
+  variant?: 'primary' | 'secondary' | 'light' | 'outlineLight'
   size?: 'md' | 'lg'
   className?: string
   onClick?: () => void
@@ -16,6 +17,7 @@ const VARIANTS: Record<NonNullable<ButtonLinkProps['variant']>, string> = {
     'bg-brand-600 text-white shadow-md shadow-brand-700/25 hover:bg-brand-700 hover:shadow-lg hover:shadow-brand-700/30',
   secondary: 'bg-white text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-50 hover:ring-brand-300',
   light: 'bg-white text-brand-700 shadow-md shadow-brand-900/20 hover:bg-brand-50',
+  outlineLight: 'text-white ring-2 ring-white/70 ring-inset hover:bg-white/10 hover:ring-white',
 }
 
 const SIZES: Record<NonNullable<ButtonLinkProps['size']>, string> = {

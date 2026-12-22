@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
+import { useSession } from '../../hooks/useSession'
 import { ButtonLink } from '../ui/ButtonLink'
+import { Icon } from '../ui/Icon'
 import { PointerRipples } from '../ui/PointerRipples'
 import { HOME_ROUTES } from './homeContent'
 
@@ -7,6 +9,7 @@ import { HOME_ROUTES } from './homeContent'
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` })
 
 export function HomeHero() {
+  const { isAuthenticated } = useSession()
   return (
     <section
       id="pocetak"
@@ -40,12 +43,27 @@ export function HomeHero() {
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row motion-safe:animate-rise" style={delay(340)}>
-            <ButtonLink to={HOME_ROUTES.login} size="lg">
-              Prijavi se
-            </ButtonLink>
-            <ButtonLink to={HOME_ROUTES.register} variant="secondary" size="lg">
-              Pridruži se
-            </ButtonLink>
+            {isAuthenticated ? (
+              <>
+                <ButtonLink to="/locations" size="lg">
+                  <Icon name="map" size={20} />
+                  Otvori mapu uživo
+                </ButtonLink>
+                <ButtonLink to="/favorites" variant="secondary" size="lg">
+                  <Icon name="heart" size={20} />
+                  Omiljene
+                </ButtonLink>
+              </>
+            ) : (
+              <>
+                <ButtonLink to={HOME_ROUTES.login} size="lg">
+                  Prijavi se
+                </ButtonLink>
+                <ButtonLink to={HOME_ROUTES.register} variant="secondary" size="lg">
+                  Pridruži se
+                </ButtonLink>
+              </>
+            )}
           </div>
         </div>
 

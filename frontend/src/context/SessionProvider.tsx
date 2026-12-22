@@ -15,7 +15,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return payload && !isExpired(payload) ? payload : null
   }, [token])
 
-  const login = useCallback((newToken: string) => tokenStorage.set(newToken), [])
+  const login = useCallback(
+    (newToken: string) => {
+      tokenStorage.set(newToken)
+      // Cached data was loaded as a visitor or as another user (my rating, favorites)
+      queryClient.clear()
+    },
+    [queryClient],
+  )
 
   const logout = useCallback(() => {
     // The request reads the token right now, so it can be cleared below without waiting.

@@ -236,3 +236,10 @@ Korisnik ulazi u sobe pri povezivanju i sam izlazi kad se veza prekine. Klijent 
 **Redis kao message queue**
 - `SOCKETIO_MESSAGE_QUEUE` je `REDIS_URL`: događaji idu kroz Redis, pa emit radi i kad backend ima više procesa, i iz zasebnog procesa koji nije web server (npr. worker). Bez queue-a bi događaj stigao samo do klijenata povezanih na isti proces.
 - Testovi rade bez queue-a (`SOCKETIO_MESSAGE_QUEUE = None` u `tests/conftest.py`), jer `socketio.test_client` ne radi sa njim. Zato je to posebno podešavanje, a ne isti `REDIS_URL`, koji testovi i dalje koriste za crnu listu tokena.
+
+## 2026-12-21 — Oznake na pinovima mape
+- Svaki pin u `GET /api/locations` (i kartica u listi omiljenih) ima `badges`: šifre oznaka, sortirane (`["free", "night_fishing"]`). Kartica na hover odmah prikazuje ikonice oznaka, bez novog zahteva.
+- Šalju se samo šifre. Ikonicu bira frontend po šifri (`BadgeIcon`, sa opštom ikonicom za šifru koju ne poznaje), a naziv za tooltip uzima iz `GET /api/badges`, koji se učita jednom i kešira.
+- Oznake svih pinova stižu jednim dodatnim upitom (`selectinload`), a ne upitom po pinu; test proverava da broj upita ne raste sa brojem lokacija.
+- Ostalo za karticu (slika i detalji) frontend učitava na hover preko `GET /api/locations/<id>`, sa istim query ključem kao stranica lokacije, pa je otvaranje stranice posle toga trenutno.
+- Lista popularnih ostaje bez oznaka: na mapi služi kao spisak naziva koji vode do pina, a pin oznake već ima.
