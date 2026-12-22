@@ -3,6 +3,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { NotFoundPage } from './pages/errors/NotFoundPage'
 import { HomePage } from './pages/home/HomePage'
+import { RegisterPage } from './pages/auth/RegisterPage'
 
 // Protected routes go inside a ProtectedRoute layout route, e.g.:
 //   { element: <ProtectedRoute />, children: [...] }                 // any logged-in user
@@ -14,6 +15,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
