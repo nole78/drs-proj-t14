@@ -15,6 +15,7 @@ export function PopularMenu({ onPick }: PopularMenuProps) {
 
   return (
     <Dropdown
+      title="Popularno"
       align="right"
       trigger={({ open, toggle, ...aria }) => (
         <Pill active={open} onClick={toggle} icon={<Icon name="star" size={16} filled />} {...aria}>
@@ -23,7 +24,7 @@ export function PopularMenu({ onPick }: PopularMenuProps) {
       )}
     >
       {(close) => (
-        <div className="w-72">
+        <div className="sm:w-72">
           <p className="px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted uppercase">Najbolje ocenjene</p>
           {popular.isPending ? (
             <p className="px-2 py-2 text-sm text-muted">Učitavanje…</p>

@@ -36,6 +36,7 @@ function FilterPill<T extends string | number>({
 }) {
   return (
     <Dropdown
+      title={label}
       trigger={({ open, toggle: toggleOpen, ...aria }) => (
         <Pill active={open || selected.length > 0} count={selected.length} onClick={toggleOpen} {...aria}>
           {label}

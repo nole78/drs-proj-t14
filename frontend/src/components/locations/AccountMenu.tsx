@@ -22,6 +22,7 @@ export function AccountMenu() {
 
   return (
     <Dropdown
+      title="Nalog"
       align="right"
       trigger={({ open, toggle, ...aria }) => (
         <button
@@ -38,7 +39,7 @@ export function AccountMenu() {
       )}
     >
       {(close) => (
-        <div className="w-52">
+        <div className="sm:w-52">
           <p className="px-2 pt-1 pb-2 text-sm text-muted">{ROLE_LABELS[claims.role]}</p>
           <Link
             to="/favorites"

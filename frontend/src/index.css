@@ -37,6 +37,17 @@ html {
   /* The water at the foot of an author card, while hovered */
   --animate-card-wave: card-wave 4s linear infinite;
   --animate-card-wave-slow: card-wave 7s linear infinite reverse;
+  /* A bottom sheet on phones (components/ui/Dropdown.tsx) */
+  --animate-sheet-up: sheet-up 0.28s var(--ease-out-soft) both;
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
 
   @keyframes rise {
     from {
