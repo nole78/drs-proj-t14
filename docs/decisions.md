@@ -133,7 +133,7 @@ Ocene (`location_ratings`) i omiljene (`location_favorites`) su mapirane klase, 
 ## 2026-12-21 — Upiti nad lokacijama kroz `active_locations()`
 Svaki upit nad lokacijama počinje od `active_locations()` iz `services/locations.py`, koji već preskače obrisane lokacije (`deleted_at IS NULL`).
 
-- Globalni filter se ne koristi za lokacije: njihovi upiti i dalje eksplicitno kreću od `active_locations()`. Za druge modele koristi se samo ako eksplicitno naslede `SoftDeleteMixin` (vidi odluku od 2026-12-22).
+- Globalni filter se ne koristi za lokacije: njihovi upiti i dalje eksplicitno kreću od `active_locations()`. Generički ORM filter postoji za modele koji eksplicitno naslede `SoftDeleteMixin`, ali ga trenutno ne nasleđuje nijedan model (vidi odluku od 2026-12-22).
 - Ko piše novi upit nad lokacijama (popularne, profil autora, izveštaj), kreće od `active_locations()` (`from services import active_locations`).
 - Funkcija je u `services/`, a ne u `persistence/`: `persistence/__init__.py` bi morao da uvozi modele, a modeli uvoze `persistence`, pa bi nastao kružni import koji zavisi od redosleda uvoza.
 
@@ -248,11 +248,12 @@ Svaki red u `catch` predstavlja jedan ulov korisnika. `user_id` je obavezan, dok
 - Ograničenje na jedan komentar je odluka proizvoda; specifikacija traži mogućnost ostavljanja komentara, ali ne propisuje koliko komentara jedan korisnik može ostaviti na istoj lokaciji.
 
 ## 2026-12-22 — ORM filter za soft-delete modele
-`User` nasleđuje `SoftDeleteMixin`, a SQLAlchemy `do_orm_execute` dodaje `deleted_at IS NULL` svim ORM `SELECT` upitima koji učitavaju takve modele, uključujući relacije i alias-e.
+SQLAlchemy `do_orm_execute` listener iz `models/soft_delete.py` dodaje `deleted_at IS NULL` svim ORM `SELECT` upitima za modele koji naslede `SoftDeleteMixin`, uključujući relacije i alias-e. Mixin i filter su pripremljeni, ali ih trenutno ne koristi nijedan model.
 
 - Privilegovani upit može uključiti obrisane redove sa `execution_options(include_deleted=True)`.
 - Filter ne pretvara `DELETE` u soft-delete; servis mora eksplicitno da postavi `deleted_at`. Raw SQL i bulk operacije ne dobijaju automatski ORM filter.
-- Ostali modeli ne dobijaju filter dok eksplicitno ne naslede mixin. Lokacije i dalje koriste `active_locations()`.
+- Korisnici se trenutno fizički brišu; `users` nema `deleted_at` kolonu niti je obuhvaćen filterom. Lokacije i dalje koriste `active_locations()`.
+
 ## 2026-12-21 — Oznake na pinovima mape
 - Svaki pin u `GET /api/locations` (i kartica u listi omiljenih) ima `badges`: šifre oznaka, sortirane (`["free", "night_fishing"]`). Kartica na hover odmah prikazuje ikonice oznaka, bez novog zahteva.
 - Šalju se samo šifre. Ikonicu bira frontend po šifri (`BadgeIcon`, sa opštom ikonicom za šifru koju ne poznaje), a naziv za tooltip uzima iz `GET /api/badges`, koji se učita jednom i kešira.
