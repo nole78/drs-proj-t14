@@ -143,3 +143,13 @@ def socket_client(app):
     for test_client in opened:
         if test_client.is_connected():
             test_client.disconnect()
+
+
+@pytest.fixture
+def user_data():
+    """A valid JSON body for POST /api/auth/register"""
+    return {
+        "name": "Pera", "surname": "Perić", "email": "pera@example.com", "password": "lozinka123",
+        "date_of_birth": "2000-05-10", "gender": "male",
+        "state": "Srbija", "street": "Dunavska", "street_number": "12a",
+    }
