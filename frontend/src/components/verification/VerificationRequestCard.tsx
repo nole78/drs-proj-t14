@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react'
-import { VerificationStatus, type VerificationRequestDTO } from '../../dtos/verificationRequests'
+import { VerificationStatus, type VerificationRequestDTO } from '../../dtos/verificationRequest'
 import { useApproveVerificationRequest, useDenyVerificationRequest } from '../../hooks/useVerificationRequests'
 import { getErrorMessage } from '../../utils/apiError'
 import { BUTTON, formatDate, STATUS_META } from './verificationStyles'

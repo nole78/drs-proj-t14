@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { VerificationStatus } from '../../dtos/verificationRequests'
+import { VerificationStatus } from '../../dtos/verificationRequest'
 import { useCreateVerificationRequest, useMyVerificationRequests } from '../../hooks/useVerificationRequests'
 import { getErrorMessage } from '../../utils/apiError'
 import { ICON_BUTTON } from './verificationStyles'

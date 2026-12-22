@@ -1,4 +1,4 @@
-import type { VerificationRequestDTO, VerificationStatus } from "../dtos/verificationRequests";
+import type { VerificationRequestDTO, VerificationStatus } from "../dtos/verificationRequest";
 import { api } from "./httpClient";
 
 export const create = () => api.post<VerificationRequestDTO>(`/api/verification-requests`);

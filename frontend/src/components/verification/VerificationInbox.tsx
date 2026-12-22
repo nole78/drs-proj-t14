@@ -1,6 +1,6 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from 'react'
-import { VerificationStatus, type VerificationRequestDTO } from '../../dtos/verificationRequests'
+import { VerificationStatus, type VerificationRequestDTO } from '../../dtos/verificationRequest'
 import { UserRole } from '../../dtos/user'
 import { useSession } from '../../hooks/useSession'
 import {

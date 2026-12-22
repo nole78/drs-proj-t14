@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { approve, create, deny, list, mine } from '../api/verificationRequests'
-import { VerificationStatus, type VerificationRequestDTO } from '../dtos/verificationRequests'
+import { VerificationStatus, type VerificationRequestDTO } from '../dtos/verificationRequest'
 import { UserRole } from '../dtos/user'
 import { useRefreshToken } from './useAuth'
 import { useSession } from './useSession'

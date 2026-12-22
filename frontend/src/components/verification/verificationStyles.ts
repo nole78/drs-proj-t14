@@ -1,4 +1,4 @@
-import { VerificationStatus } from '../../dtos/verificationRequests'
+import { VerificationStatus } from '../../dtos/verificationRequest'
 
 // Buttons in the style of ui/ButtonLink, a size smaller to fit the navbar panel
 const BUTTON_BASE =
